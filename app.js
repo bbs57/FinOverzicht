@@ -284,9 +284,11 @@ function renderYearlyPie(summary, drillCategory) {
   const svg = $("#yearly-pie-chart");
   const legend = $("#yearly-chart-legend");
   const empty = $("#yearly-chart-empty");
+  const tooltip = $("#yearly-chart-tooltip");
   const back = $("#yearly-chart-back");
   svg.replaceChildren();
   legend.replaceChildren();
+  tooltip.hidden = true;
   back.hidden = !drillCategory;
   const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
   title.id = "yearly-chart-svg-title";
@@ -334,6 +336,13 @@ function renderYearlyPie(summary, drillCategory) {
   const cx = 100;
   const cy = 100;
   const radius = 92;
+  const showTooltip = (entry, x, y) => {
+    tooltip.textContent = entry.name;
+    tooltip.hidden = false;
+    const bounds = tooltip.getBoundingClientRect();
+    tooltip.style.left = `${Math.max(8, Math.min(x + 12, window.innerWidth - bounds.width - 8))}px`;
+    tooltip.style.top = `${Math.max(8, Math.min(y + 12, window.innerHeight - bounds.height - 8))}px`;
+  };
   const activateEntry = (entry) => {
     if (!drillCategory) {
       state.yearlyDrillCategory = entry.name;
@@ -362,6 +371,15 @@ function renderYearlyPie(summary, drillCategory) {
     slice.setAttribute("role", "button");
     slice.setAttribute("tabindex", "0");
     slice.setAttribute("aria-label", `${entry.name}: ${formatAmount(entry.amount)}${drillCategory ? "" : ". View subcategories"}`);
+    slice.setAttribute("aria-describedby", tooltip.id);
+    slice.addEventListener("pointerenter", (event) => showTooltip(entry, event.clientX, event.clientY));
+    slice.addEventListener("pointermove", (event) => showTooltip(entry, event.clientX, event.clientY));
+    slice.addEventListener("pointerleave", () => { tooltip.hidden = true; });
+    slice.addEventListener("focus", () => {
+      const bounds = slice.getBoundingClientRect();
+      showTooltip(entry, bounds.left + bounds.width / 2, bounds.top);
+    });
+    slice.addEventListener("blur", () => { tooltip.hidden = true; });
     const activate = () => activateEntry(entry);
     slice.addEventListener("click", activate);
     slice.addEventListener("keydown", (event) => {
