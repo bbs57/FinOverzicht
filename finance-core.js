@@ -8,12 +8,12 @@
   const HEADER_ALIASES = {
     date: ["date", "transaction date", "booking date", "booked date", "datum", "boekingsdatum"],
     description: ["description", "name", "payee", "merchant", "counterparty", "omschrijving", "tegenpartij"],
-    amount: ["amount", "value", "bedrag"],
+    amount: ["amount", "value", "bedrag", "Bedrag bij / af"],
     category: ["category", "categorie"],
-    subcategory: ["subcategory", "sub category", "subcategorie", "sub categorie"],
+    subcategory: ["subcategory", "sub category", "subcategorie", "sub categorie", "Je rekening"],
     accountNumber: ["account number", "accountnumber", "bank account", "bank account number", "iban", "rekeningnummer"],
-    destinationAccountNumber: ["destination account number", "destinationaccountnumber", "to account number", "recipient account number", "destination iban", "to iban"],
-    destinationAccountName: ["destination account name", "destinationaccountname", "transfer to", "transferto", "transferred to", "destination account", "to account", "recipient name", "beneficiary name"],
+    destinationAccountNumber: ["destination account number", "destinationaccountnumber", "to account number", "recipient account number", "destination iban", "to iban", "Van / naar"],
+    destinationAccountName: ["destination account name", "destinationaccountname", "transfer to", "transferto", "transferred to", "destination account", "to account", "recipient name", "beneficiary name", "Naam"],
     transfer: ["transfer", "internal transfer", "is transfer", "istransfer"],
   };
 
