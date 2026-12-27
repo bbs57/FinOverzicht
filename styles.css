@@ -196,6 +196,50 @@ tbody tr:last-child td { border-bottom: 0; }
 .rule-actions button:hover:not(:disabled) { border-color: #aab9af; background: #f6f9f6; }
 .rules-persistence-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 12px 15px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .rules-persistence-actions > .muted { font-size: 10px; }
+.yearly-view { padding-top: 35px; }
+.yearly-page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
+.yearly-page-heading h1 { margin-bottom: 7px; }
+.year-select-label { display: grid; min-width: 130px; gap: 4px; color: #607067; font-size: 10px; font-weight: 700; }
+.year-select-label select { width: 100%; height: 37px; padding: 0 10px; border: 1px solid #dce2dc; border-radius: 7px; color: var(--ink); background: #fff; font: inherit; font-size: 12px; }
+.yearly-totals { display: flex; align-items: stretch; gap: 10px; margin-bottom: 14px; }
+.yearly-total-card { display: grid; min-width: 145px; gap: 3px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+.yearly-total-card span { color: var(--muted); font-size: 10px; }
+.yearly-total-card strong { color: var(--green-dark); font-size: 17px; font-variant-numeric: tabular-nums; }
+.yearly-total-spending strong { color: #a64d45; }
+#yearly-transfer-note { align-self: center; margin: 0 0 0 auto; font-size: 10px; }
+.yearly-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; gap: 15px; }
+.yearly-matrix-panel, .yearly-chart-panel { min-width: 0; }
+.yearly-matrix-help { margin: 7px 0 10px; font-size: 10px; }
+.yearly-empty-note { margin: 0 0 8px; padding: 8px 10px; border-radius: 7px; background: #f5f8f5; font-size: 10px; }
+.yearly-matrix-wrap { max-height: 68vh; overflow: auto; border: 1px solid #edf0ed; border-radius: 7px; }
+.yearly-matrix { min-width: 1160px; table-layout: fixed; }
+.yearly-matrix th, .yearly-matrix td { padding: 6px 7px; font-size: 9px; }
+.yearly-matrix thead th { position: sticky; z-index: 1; top: 0; background: #fff; }
+.yearly-matrix th:first-child { width: 155px; }
+.yearly-matrix th:nth-child(2) { width: 76px; }
+.yearly-matrix th:not(:first-child):not(:nth-child(2)) { width: 67px; }
+.yearly-matrix th[scope="row"] { color: #43554b; font-size: 10px; font-weight: 700; letter-spacing: 0; text-align: left; text-transform: none; vertical-align: middle; }
+.yearly-matrix .year-measure { color: #57665e; font-size: 9px; }
+.yearly-matrix .year-measure-income { color: var(--green-dark); }
+.yearly-matrix .year-measure-spending { color: #a64d45; }
+.yearly-matrix .year-total-cell { font-weight: 750; }
+.yearly-matrix .year-category-start:not(:first-child) { border-top: 2px solid #e8ede8; }
+.year-subcategory-label { padding-left: 19px !important; color: #6d7c73 !important; font-weight: 550 !important; }
+.yearly-chart-heading { align-items: center; }
+.yearly-chart-heading h2 { font-size: 16px; }
+.yearly-chart-heading .button { min-height: 30px; padding: 0 9px; font-size: 10px; }
+.yearly-chart-total { min-height: 22px; margin: 6px 0 0; color: var(--ink); font-size: 17px; font-weight: 750; font-variant-numeric: tabular-nums; text-align: center; }
+.yearly-pie-chart { display: block; width: min(100%, 230px); height: auto; margin: 3px auto 10px; overflow: visible; }
+.yearly-pie-chart [role="button"] { cursor: pointer; transition: opacity 120ms ease; }
+.yearly-pie-chart [role="button"]:hover, .yearly-pie-chart [role="button"]:focus { opacity: 0.78; outline: 3px solid #192c27; outline-offset: -3px; }
+.yearly-chart-empty { margin: 26px 0; padding: 18px 10px; border-radius: 8px; background: #f5f8f5; font-size: 11px; text-align: center; }
+.yearly-chart-legend { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.year-chart-legend-button { display: grid; width: 100%; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 6px 4px; border: 0; border-radius: 5px; background: transparent; color: #53635a; cursor: pointer; text-align: left; }
+.year-chart-legend-button:hover:not(:disabled), .year-chart-legend-button:focus-visible { background: #f2f6f2; outline: 2px solid #77a98d; }
+.year-chart-legend-button:disabled { cursor: default; opacity: 1; }
+.year-chart-legend-button > span:nth-child(2) { overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.year-chart-legend-button strong { color: #34443b; font-size: 9px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.year-chart-swatch { width: 9px; height: 9px; border-radius: 3px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
 
 @media (max-width: 1100px) {
@@ -216,6 +260,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .side-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .account-panel { grid-column: 1 / -1; }
   .rules-grid { grid-template-columns: 1fr; }
+  .yearly-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 600px) {
@@ -245,6 +290,12 @@ tbody tr:last-child td { border-bottom: 0; }
   .review-table-wrap table { min-width: 600px; }
   .column-mapping-row { grid-template-columns: minmax(0, 1fr) minmax(130px, 42%); gap: 7px; }
   .rules-view { padding-top: 24px; }
+  .yearly-view { padding-top: 24px; }
+  .yearly-page-heading { align-items: flex-start; flex-direction: column; }
+  .year-select-label { width: 100%; }
+  .yearly-totals { flex-wrap: wrap; }
+  .yearly-total-card { flex: 1; min-width: 120px; }
+  #yearly-transfer-note { flex-basis: 100%; margin-left: 0; }
   .rules-persistence-actions { align-items: flex-start; flex-direction: column; }
   .category-rule-item { grid-template-columns: 25px minmax(0, 1fr); gap: 8px; }
   .rule-actions { grid-column: 2; justify-content: flex-start; }

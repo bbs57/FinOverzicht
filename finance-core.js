@@ -513,5 +513,89 @@
     return { income, spending, balance: income - spending, transferCount, spendingByCategory, spendingBySubcategory };
   }
 
-  return { delimiterFor, parseDelimited, parseDate, parseAmount, inspectImport, parseImport, resolveCategory, applyCategoryRules, transactionsToCsv, summarize };
+  function summarizeYear(transactions, year, categoryDefinitions) {
+    const targetYear = Number(year);
+    if (!Number.isInteger(targetYear)) throw new TypeError("Year must be an integer.");
+    const makeMonthlyAmounts = () => Array(12).fill(0);
+    const makeTotals = () => ({ monthly: makeMonthlyAmounts(), total: 0 });
+    const categories = new Map();
+    const ensureCategory = (name) => {
+      const label = String(name || "Uncategorized").trim() || "Uncategorized";
+      const key = label.toLocaleLowerCase();
+      if (!categories.has(key)) {
+        categories.set(key, {
+          name: label,
+          income: makeTotals(),
+          spending: makeTotals(),
+          subcategories: new Map(),
+        });
+      }
+      return categories.get(key);
+    };
+    for (const definition of Array.isArray(categoryDefinitions) ? categoryDefinitions : []) {
+      const name = typeof definition === "string" ? definition : definition && definition.name;
+      if (!name) continue;
+      const category = ensureCategory(name);
+      for (const subcategoryValue of Array.isArray(definition.subcategories) ? definition.subcategories : []) {
+        const subcategoryName = String(typeof subcategoryValue === "string" ? subcategoryValue : subcategoryValue && subcategoryValue.name || "").trim();
+        const key = subcategoryName.toLocaleLowerCase();
+        if (subcategoryName && !category.subcategories.has(key)) {
+          category.subcategories.set(key, { name: subcategoryName, income: makeTotals(), spending: makeTotals() });
+        }
+      }
+    }
+
+    let transferCount = 0;
+    for (const transaction of Array.isArray(transactions) ? transactions : []) {
+      const date = /^(\d{4})-(\d{2})-\d{2}$/.exec(String(transaction.date || ""));
+      if (!date || Number(date[1]) !== targetYear) continue;
+      const month = Number(date[2]) - 1;
+      if (month < 0 || month > 11) continue;
+      if (transaction.transfer) {
+        transferCount += 1;
+        continue;
+      }
+      const amount = Number(transaction.amount);
+      if (!Number.isFinite(amount) || amount === 0) continue;
+      const kind = amount > 0 ? "income" : "spending";
+      const value = Math.abs(amount);
+      const category = ensureCategory(transaction.category);
+      category[kind].monthly[month] += value;
+      category[kind].total += value;
+
+      const subcategoryName = String(transaction.subcategory || "").trim();
+      if (subcategoryName) {
+        const key = subcategoryName.toLocaleLowerCase();
+        if (!category.subcategories.has(key)) {
+          category.subcategories.set(key, { name: subcategoryName, income: makeTotals(), spending: makeTotals() });
+        }
+        const subcategory = category.subcategories.get(key);
+        subcategory[kind].monthly[month] += value;
+        subcategory[kind].total += value;
+      }
+    }
+
+    const toRows = (totals) => ({ monthly: totals.monthly, total: totals.total });
+    return {
+      year: targetYear,
+      months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+      transferCount,
+      categories: [...categories.values()]
+        .sort((left, right) => left.name.localeCompare(right.name))
+        .map((category) => ({
+          name: category.name,
+          income: toRows(category.income),
+          spending: toRows(category.spending),
+          subcategories: [...category.subcategories.values()]
+            .sort((left, right) => left.name.localeCompare(right.name))
+            .map((subcategory) => ({
+              name: subcategory.name,
+              income: toRows(subcategory.income),
+              spending: toRows(subcategory.spending),
+            })),
+        })),
+    };
+  }
+
+  return { delimiterFor, parseDelimited, parseDate, parseAmount, inspectImport, parseImport, resolveCategory, applyCategoryRules, transactionsToCsv, summarize, summarizeYear };
 });

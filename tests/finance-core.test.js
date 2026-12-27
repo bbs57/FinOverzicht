@@ -320,3 +320,29 @@ test("excludes marked internal transfers from totals and category breakdowns", (
   assert.equal(summary.spendingBySubcategory.Hobbies.Me, 25);
   assert.equal(summary.spendingBySubcategory.Hobbies.Wife, 10);
 });
+
+test("summarizes yearly income and spending by month and category hierarchy", () => {
+  const summary = FinanceCore.summarizeYear([
+    { date: "2025-01-02", amount: -5, category: "Food", subcategory: "Groceries" },
+    { date: "2025-01-03", amount: 40, category: "Income" },
+    { date: "2025-02-10", amount: -12, category: "Food", subcategory: "Dining" },
+    { date: "2025-02-11", amount: 15, category: "Food", subcategory: "Dining" },
+    { date: "2025-03-01", amount: -500, category: "Food", subcategory: "Groceries", transfer: true },
+    { date: "2024-12-31", amount: -8, category: "Travel" },
+  ], 2025, [
+    { name: "Food", subcategories: ["Groceries", "Dining"] },
+    { name: "Income", subcategories: [] },
+    { name: "Unused", subcategories: ["Other"] },
+  ]);
+  assert.equal(summary.year, 2025);
+  assert.equal(summary.transferCount, 1);
+  const food = summary.categories.find((category) => category.name === "Food");
+  assert.deepEqual(food.spending.monthly.slice(0, 3), [5, 12, 0]);
+  assert.equal(food.spending.total, 17);
+  assert.deepEqual(food.income.monthly.slice(0, 3), [0, 0, 0]);
+  assert.equal(food.income.total, 15);
+  assert.deepEqual(food.subcategories.find((item) => item.name === "Dining").income.monthly.slice(0, 3), [0, 15, 0]);
+  assert.equal(food.subcategories.find((item) => item.name === "Groceries").spending.total, 5);
+  assert.equal(summary.categories.find((category) => category.name === "Unused").spending.total, 0);
+  assert.equal(summary.categories.some((category) => category.name === "Travel"), false);
+});

@@ -10,6 +10,8 @@ const state = {
   importDraft: null,
   activeEditId: null,
   directoryHandle: null,
+  yearlyYear: null,
+  yearlyDrillCategory: "",
 };
 
 const currencylessNumber = new Intl.NumberFormat(undefined, {
@@ -203,6 +205,199 @@ function renderSummary() {
       breakdown.append(child);
     }
   }
+}
+
+function yearlyYears() {
+  return [...new Set(state.transactions
+    .map((transaction) => /^(\d{4})-\d{2}-\d{2}$/.exec(String(transaction.date || "")))
+    .filter(Boolean)
+    .map((match) => Number(match[1])))]
+    .sort((left, right) => right - left);
+}
+
+function renderYearlyOverview() {
+  const years = yearlyYears();
+  const fallbackYear = years[0] || new Date().getFullYear();
+  if (!years.includes(state.yearlyYear)) state.yearlyYear = fallbackYear;
+  const yearSelect = $("#yearly-year");
+  yearSelect.replaceChildren();
+  for (const year of years.length ? years : [fallbackYear]) yearSelect.add(new Option(String(year), String(year)));
+  yearSelect.value = String(state.yearlyYear);
+
+  const summary = FinanceCore.summarizeYear(state.transactions, state.yearlyYear, state.categories);
+  const spending = summary.categories.filter((category) => category.spending.total > 0);
+  if (!spending.some((category) => category.name === state.yearlyDrillCategory)) state.yearlyDrillCategory = "";
+  const drillCategory = state.yearlyDrillCategory
+    ? spending.find((category) => category.name === state.yearlyDrillCategory)
+    : null;
+
+  $("#yearly-income-total").textContent = formatAmount(summary.categories.reduce((total, category) => total + category.income.total, 0));
+  $("#yearly-spending-total").textContent = formatAmount(summary.categories.reduce((total, category) => total + category.spending.total, 0));
+  $("#yearly-transfer-note").textContent = `${summary.transferCount} internal transfer ${summary.transferCount === 1 ? "record" : "records"} excluded`;
+
+  const body = $("#yearly-matrix-rows");
+  body.replaceChildren();
+  const makeMatrixRow = (categoryName, categoryRowSpan, label, measure, totals, rowClass, isSubcategory) => {
+    const row = document.createElement("tr");
+    row.className = rowClass;
+    if (categoryName && !isSubcategory) row.classList.add("year-category-start");
+    if (categoryName) {
+      const categoryCell = document.createElement("th");
+      categoryCell.scope = "row";
+      categoryCell.rowSpan = categoryRowSpan;
+      categoryCell.textContent = categoryName;
+      if (isSubcategory) categoryCell.classList.add("year-subcategory-label");
+      row.append(categoryCell);
+    }
+    const measureCell = document.createElement("td");
+    measureCell.className = `year-measure year-measure-${measure.toLocaleLowerCase()}`;
+    measureCell.textContent = label;
+    row.append(measureCell);
+    for (const amount of totals.monthly) {
+      const cell = document.createElement("td");
+      cell.className = "numeric";
+      cell.textContent = formatAmount(amount);
+      row.append(cell);
+    }
+    const totalCell = document.createElement("td");
+    totalCell.className = "numeric year-total-cell";
+    totalCell.textContent = formatAmount(totals.total);
+    row.append(totalCell);
+    body.append(row);
+  };
+  for (const category of summary.categories) {
+    const categorySpan = 2 + category.subcategories.length * 2;
+    makeMatrixRow(category.name, categorySpan, "Income", "Income", category.income, "year-category-row", false);
+    makeMatrixRow("", 0, "Spending", "Spending", category.spending, "year-category-row", false);
+    for (const subcategory of category.subcategories) {
+      makeMatrixRow(subcategory.name, 2, "Income", "Income", subcategory.income, "year-subcategory-row", true);
+      makeMatrixRow("", 0, "Spending", "Spending", subcategory.spending, "year-subcategory-row", true);
+    }
+  }
+  $("#yearly-empty-note").hidden = state.transactions.some((transaction) =>
+    !transaction.transfer && String(transaction.date || "").startsWith(`${state.yearlyYear}-`));
+  renderYearlyPie(summary, drillCategory);
+}
+
+function piePath(cx, cy, radius, startAngle, endAngle) {
+  const startX = cx + radius * Math.cos(startAngle);
+  const startY = cy + radius * Math.sin(startAngle);
+  const endX = cx + radius * Math.cos(endAngle);
+  const endY = cy + radius * Math.sin(endAngle);
+  const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
+  return `M ${cx} ${cy} L ${startX} ${startY} A ${radius} ${radius} 0 ${largeArc} 1 ${endX} ${endY} Z`;
+}
+
+function renderYearlyPie(summary, drillCategory) {
+  const svg = $("#yearly-pie-chart");
+  const legend = $("#yearly-chart-legend");
+  const empty = $("#yearly-chart-empty");
+  const back = $("#yearly-chart-back");
+  svg.replaceChildren();
+  legend.replaceChildren();
+  back.hidden = !drillCategory;
+  const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+  title.id = "yearly-chart-svg-title";
+  const description = document.createElementNS("http://www.w3.org/2000/svg", "desc");
+  description.id = "yearly-chart-svg-description";
+  svg.setAttribute("aria-labelledby", `${title.id} ${description.id}`);
+
+  let entries;
+  let chartTitle;
+  let total;
+  if (drillCategory) {
+    chartTitle = `${drillCategory.name} subcategory spending · ${summary.year}`;
+    entries = drillCategory.subcategories
+      .filter((subcategory) => subcategory.spending.total > 0)
+      .map((subcategory) => ({ name: subcategory.name, amount: subcategory.spending.total }));
+    const subcategorySpending = entries.reduce((sum, entry) => sum + entry.amount, 0);
+    const uncategorizedSpending = Math.max(0, drillCategory.spending.total - subcategorySpending);
+    if (uncategorizedSpending > 0) entries.push({ name: "No subcategory", amount: uncategorizedSpending });
+    total = drillCategory.spending.total;
+  } else {
+    chartTitle = `Spending by category · ${summary.year}`;
+    entries = summary.categories
+      .filter((category) => category.spending.total > 0)
+      .map((category) => ({ name: category.name, amount: category.spending.total }));
+    total = entries.reduce((sum, entry) => sum + entry.amount, 0);
+  }
+  $("#yearly-chart-title").textContent = chartTitle;
+  $("#yearly-chart-total").textContent = total > 0 ? formatAmount(total) : "";
+
+  if (!entries.length || total <= 0) {
+    title.textContent = chartTitle;
+    description.textContent = "No spending is available for this chart.";
+    svg.append(title, description);
+    empty.hidden = false;
+    empty.textContent = "No spending to chart for this selection.";
+    return;
+  }
+
+  empty.hidden = true;
+  title.textContent = chartTitle;
+  description.textContent = `Spending total ${formatAmount(total)}. Use a slice or its legend button to explore.`;
+  svg.append(title, description);
+  const colors = ["#1b7658", "#5c9b78", "#84b89a", "#b47527", "#cf9652", "#71849b", "#9aa9b9", "#8a719f", "#bd8290", "#64756c"];
+  let angle = -Math.PI / 2;
+  const cx = 100;
+  const cy = 100;
+  const radius = 92;
+  const activateEntry = (entry) => {
+    if (!drillCategory) {
+      state.yearlyDrillCategory = entry.name;
+      renderYearlyOverview();
+      $("#yearly-view-status").textContent = `Showing ${entry.name} subcategory spending for ${summary.year}.`;
+    }
+  };
+  entries.forEach((entry, index) => {
+    const startAngle = angle;
+    const endAngle = angle + (entry.amount / total) * Math.PI * 2;
+    angle = endAngle;
+    const color = colors[index % colors.length];
+    let slice;
+    if (entries.length === 1) {
+      slice = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      slice.setAttribute("cx", String(cx));
+      slice.setAttribute("cy", String(cy));
+      slice.setAttribute("r", String(radius));
+    } else {
+      slice = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      slice.setAttribute("d", piePath(cx, cy, radius, startAngle, endAngle));
+    }
+    slice.setAttribute("fill", color);
+    slice.setAttribute("stroke", "#ffffff");
+    slice.setAttribute("stroke-width", "2");
+    slice.setAttribute("role", "button");
+    slice.setAttribute("tabindex", "0");
+    slice.setAttribute("aria-label", `${entry.name}: ${formatAmount(entry.amount)}${drillCategory ? "" : ". View subcategories"}`);
+    const activate = () => activateEntry(entry);
+    slice.addEventListener("click", activate);
+    slice.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        activate();
+      }
+    });
+    svg.append(slice);
+
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "year-chart-legend-button";
+    button.disabled = Boolean(drillCategory);
+    const swatch = document.createElement("span");
+    swatch.className = "year-chart-swatch";
+    swatch.style.backgroundColor = color;
+    swatch.setAttribute("aria-hidden", "true");
+    const label = document.createElement("span");
+    label.textContent = entry.name;
+    const value = document.createElement("strong");
+    value.textContent = `${formatAmount(entry.amount)} · ${((entry.amount / total) * 100).toFixed(1)}%`;
+    button.append(swatch, label, value);
+    button.addEventListener("click", () => activateEntry(entry));
+    item.append(button);
+    legend.append(item);
+  });
 }
 
 function renderCategoryControls() {
@@ -565,17 +760,19 @@ function renderTransactions() {
 }
 
 function showAppView(view) {
-  const showRules = view === "rules";
-  $("#overview-view").hidden = showRules;
-  $("#category-rules-view").hidden = !showRules;
-  $("#overview-nav").classList.toggle("is-active", !showRules);
-  $("#category-rules-nav").classList.toggle("is-active", showRules);
-  if (showRules) {
-    $("#overview-nav").removeAttribute("aria-current");
-    $("#category-rules-nav").setAttribute("aria-current", "page");
-  } else {
-    $("#category-rules-nav").removeAttribute("aria-current");
-    $("#overview-nav").setAttribute("aria-current", "page");
+  const activeView = ["yearly", "rules"].includes(view) ? view : "overview";
+  $("#overview-view").hidden = activeView !== "overview";
+  $("#yearly-overview-view").hidden = activeView !== "yearly";
+  $("#category-rules-view").hidden = activeView !== "rules";
+  for (const [viewName, selector] of [
+    ["overview", "#overview-nav"],
+    ["yearly", "#yearly-overview-nav"],
+    ["rules", "#category-rules-nav"],
+  ]) {
+    const button = $(selector);
+    button.classList.toggle("is-active", viewName === activeView);
+    if (viewName === activeView) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   }
 }
 
@@ -585,6 +782,7 @@ function renderAll() {
   renderAccountControls();
   renderCategoryRuleControls();
   renderTransactions();
+  renderYearlyOverview();
   $("#save-folder").disabled = !state.directoryHandle;
   $("#rules-save-folder").disabled = !state.directoryHandle;
 }
@@ -1097,7 +1295,19 @@ $("#edit-form").addEventListener("submit", (event) => {
 });
 
 $("#overview-nav").addEventListener("click", () => showAppView("overview"));
+$("#yearly-overview-nav").addEventListener("click", () => showAppView("yearly"));
 $("#category-rules-nav").addEventListener("click", () => showAppView("rules"));
+$("#yearly-year").addEventListener("change", () => {
+  state.yearlyYear = Number($("#yearly-year").value);
+  state.yearlyDrillCategory = "";
+  renderYearlyOverview();
+  $("#yearly-view-status").textContent = `Showing the yearly overview for ${state.yearlyYear}.`;
+});
+$("#yearly-chart-back").addEventListener("click", () => {
+  state.yearlyDrillCategory = "";
+  renderYearlyOverview();
+  $("#yearly-view-status").textContent = `Showing full-year spending by category for ${state.yearlyYear}.`;
+});
 $("#rule-match-type").addEventListener("change", updateRuleMatchHelp);
 $("#rule-target-category").addEventListener("change", () => {
   renderRuleSubcategories($("#rule-target-category").value, "");

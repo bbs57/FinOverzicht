@@ -19,6 +19,7 @@
         </a>
         <nav class="main-nav" aria-label="Main navigation">
           <button id="overview-nav" class="nav-button is-active" type="button" aria-current="page">Overview</button>
+          <button id="yearly-overview-nav" class="nav-button" type="button">Yearly overview</button>
           <button id="category-rules-nav" class="nav-button" type="button">Category rules</button>
         </nav>
         <div class="privacy-note"><span class="privacy-dot" aria-hidden="true"></span>Private by design. Your data stays here.</div>
@@ -260,6 +261,73 @@
           <a href="README.md">Privacy &amp; storage details</a>
         </footer>
         </div>
+
+        <section id="yearly-overview-view" class="yearly-view" aria-labelledby="yearly-overview-title" hidden>
+          <header class="yearly-page-heading">
+            <div>
+              <p class="eyebrow">YOUR YEAR AT A GLANCE</p>
+              <h1 id="yearly-overview-title">Yearly overview</h1>
+              <p class="intro-copy">Compare monthly income and spending by category. Amounts are shown as imported; marked internal transfers are excluded.</p>
+            </div>
+            <label class="year-select-label" for="yearly-year">Year
+              <select id="yearly-year"></select>
+            </label>
+          </header>
+          <div class="yearly-totals" aria-label="Selected year totals">
+            <article class="yearly-total-card">
+              <span>Income</span>
+              <strong id="yearly-income-total">0.00</strong>
+            </article>
+            <article class="yearly-total-card yearly-total-spending">
+              <span>Spending</span>
+              <strong id="yearly-spending-total">0.00</strong>
+            </article>
+            <p id="yearly-transfer-note" class="muted"></p>
+          </div>
+          <p id="yearly-view-status" class="sr-only" role="status" aria-live="polite"></p>
+          <div class="yearly-grid">
+            <section class="panel yearly-matrix-panel" aria-labelledby="yearly-matrix-title">
+              <div class="panel-heading compact-heading">
+                <div>
+                  <p class="eyebrow">MONTH BY MONTH</p>
+                  <h2 id="yearly-matrix-title">Category matrix</h2>
+                </div>
+              </div>
+              <p class="muted yearly-matrix-help">Income and spending are separate; both are shown as positive amounts. Category totals include their subcategories.</p>
+              <p id="yearly-empty-note" class="muted yearly-empty-note" hidden>No non-transfer transactions for this year yet. The matrix excludes marked transfers.</p>
+              <div class="table-wrap yearly-matrix-wrap">
+                <table class="yearly-matrix">
+                  <caption id="yearly-matrix-caption" class="sr-only">Monthly income and spending by category for the selected year.</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Category</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Jan</th><th scope="col">Feb</th><th scope="col">Mar</th>
+                      <th scope="col">Apr</th><th scope="col">May</th><th scope="col">Jun</th>
+                      <th scope="col">Jul</th><th scope="col">Aug</th><th scope="col">Sep</th>
+                      <th scope="col">Oct</th><th scope="col">Nov</th><th scope="col">Dec</th>
+                      <th scope="col">Year total</th>
+                    </tr>
+                  </thead>
+                  <tbody id="yearly-matrix-rows"></tbody>
+                </table>
+              </div>
+            </section>
+            <section class="panel yearly-chart-panel" aria-labelledby="yearly-chart-title">
+              <div class="panel-heading compact-heading yearly-chart-heading">
+                <div>
+                  <p class="eyebrow">SPENDING MIX</p>
+                  <h2 id="yearly-chart-title">Yearly spending by category</h2>
+                </div>
+                <button id="yearly-chart-back" class="button button-secondary" type="button" hidden>All categories</button>
+              </div>
+              <p id="yearly-chart-total" class="yearly-chart-total"></p>
+              <svg id="yearly-pie-chart" class="yearly-pie-chart" viewBox="0 0 200 200" role="group" aria-labelledby="yearly-chart-svg-title yearly-chart-svg-description"></svg>
+              <p id="yearly-chart-empty" class="muted yearly-chart-empty" hidden></p>
+              <ul id="yearly-chart-legend" class="yearly-chart-legend" aria-label="Spending categories"></ul>
+            </section>
+          </div>
+        </section>
 
         <section id="category-rules-view" class="rules-view" aria-labelledby="rules-title" hidden>
           <header class="rules-page-heading">
