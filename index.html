@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f6f3">
+    <meta name="description" content="A private, local-first personal finance overview.">
+    <title>FinOverzicht — your money, in view</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="finance-core.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="FinOverzicht home">
+          <span class="brand-mark" aria-hidden="true">F</span>
+          <span>FinOverzicht</span>
+        </a>
+        <nav class="main-nav" aria-label="Main navigation">
+          <button id="overview-nav" class="nav-button is-active" type="button" aria-current="page">Overview</button>
+          <button id="category-rules-nav" class="nav-button" type="button">Category rules</button>
+        </nav>
+        <div class="privacy-note"><span class="privacy-dot" aria-hidden="true"></span>Private by design. Your data stays here.</div>
+      </header>
+
+      <main>
+        <div id="app-message" class="notice" role="status" aria-live="polite" hidden></div>
+        <div id="overview-view">
+        <section class="intro">
+          <div>
+            <p class="eyebrow">YOUR PERSONAL FINANCE OVERVIEW</p>
+            <h1>Make sense of your money.</h1>
+            <p class="intro-copy">Import a bank export, organize transactions, and see where things stand. No accounts or bank connections.</p>
+          </div>
+          <div class="storage-panel">
+            <div class="storage-icon" aria-hidden="true">▤</div>
+            <div class="storage-copy">
+              <strong id="storage-title">No data folder selected</strong>
+              <span id="storage-detail">Your changes are currently in this page only.</span>
+            </div>
+            <button id="choose-folder" class="button button-secondary" type="button">Choose data folder</button>
+          </div>
+        </section>
+
+        <section class="summary-grid" aria-label="Finance summary">
+          <article class="summary-card">
+            <div class="summary-label">Income</div>
+            <div id="summary-income" class="summary-value">0.00</div>
+            <div class="summary-foot">Positive transactions</div>
+          </article>
+          <article class="summary-card">
+            <div class="summary-label">Spending</div>
+            <div id="summary-spending" class="summary-value">0.00</div>
+            <div class="summary-foot">Negative transactions</div>
+          </article>
+          <article class="summary-card summary-balance">
+            <div class="summary-label">Net balance</div>
+            <div id="summary-balance" class="summary-value">0.00</div>
+            <div class="summary-foot">Income minus spending</div>
+          </article>
+          <article class="summary-card">
+            <div class="summary-label">Transactions</div>
+            <div id="summary-count" class="summary-value">0</div>
+            <div id="summary-transfer-note" class="summary-foot">Internal transfers are excluded</div>
+          </article>
+        </section>
+        <p class="currency-note">Amounts are shown as imported, without currency conversion. Summary totals assume all transactions use the same currency.</p>
+
+        <div class="content-grid">
+          <section class="panel transactions-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">YOUR ACTIVITY</p>
+                <h2>Transactions</h2>
+              </div>
+              <button id="import-button" class="button button-primary" type="button">＋ Import transactions</button>
+              <input id="file-input" type="file" accept=".csv,.json,text/csv,application/json" hidden>
+            </div>
+
+            <form id="filters" class="filters" autocomplete="off">
+              <label class="search-field">
+                <span class="sr-only">Search transactions</span>
+                <span aria-hidden="true">⌕</span>
+                <input id="search" type="search" placeholder="Search transactions…" aria-label="Search transactions">
+              </label>
+              <label>
+                <span class="sr-only">Filter by category</span>
+                <select id="category-filter" aria-label="Filter by category">
+                  <option value="">All categories</option>
+                </select>
+              </label>
+              <label>
+                <span class="sr-only">Filter by bank account</span>
+                <select id="account-filter" aria-label="Filter by bank account">
+                  <option value="">All accounts</option>
+                </select>
+              </label>
+              <label>
+                <span class="sr-only">Filter transaction type</span>
+                <select id="type-filter" aria-label="Filter transaction type">
+                  <option value="all">All types</option>
+                  <option value="income">Income</option>
+                  <option value="spending">Spending</option>
+                  <option value="transfer">Internal transfers</option>
+                </select>
+              </label>
+              <label class="date-filter">
+                <span class="sr-only">From date</span>
+                <input id="date-from" type="date" aria-label="From date">
+              </label>
+              <label class="date-filter">
+                <span class="sr-only">To date</span>
+                <input id="date-to" type="date" aria-label="To date">
+              </label>
+            </form>
+
+            <section id="column-mapping" class="column-mapping import-review" aria-labelledby="column-mapping-title" hidden>
+              <div class="review-heading">
+                <div>
+                  <p class="eyebrow">STEP 1 OF 2 · MAP FILE COLUMNS</p>
+                  <h3 id="column-mapping-title">Match columns to transaction fields</h3>
+                  <p id="column-mapping-note" class="muted">Unknown columns are ignored. Required fields: Date, Description, and Amount.</p>
+                </div>
+                <button id="cancel-column-mapping" class="icon-button" type="button" aria-label="Cancel import">×</button>
+              </div>
+              <div id="column-mapping-errors" class="import-errors" role="status" hidden></div>
+              <div id="column-mapping-rows" class="column-mapping-rows"></div>
+              <div class="review-actions">
+                <span class="muted">Nothing is imported until you confirm the preview.</span>
+                <button id="preview-import" class="button button-primary" type="button">Preview mapped transactions</button>
+              </div>
+            </section>
+
+            <section id="import-review" class="import-review" aria-labelledby="review-title" hidden>
+              <div class="review-heading">
+                <div>
+                  <p class="eyebrow">STEP 2 OF 2 · REVIEW AND IMPORT</p>
+                  <h3 id="review-title">Import review</h3>
+                  <p id="review-count" class="muted"></p>
+                </div>
+                <button id="cancel-import" class="icon-button" type="button" aria-label="Cancel import">×</button>
+              </div>
+              <div id="import-errors" class="import-errors" role="status" hidden></div>
+              <label class="review-account-label">Assign rows without an account number
+                <select id="review-default-account">
+                  <option value="">Leave unassigned</option>
+                </select>
+              </label>
+              <p id="review-account-note" class="muted review-account-note"></p>
+              <p id="review-category-note" class="muted review-account-note"></p>
+              <div class="table-wrap review-table-wrap">
+                <table>
+                  <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Category</th><th scope="col">From account</th><th scope="col">Destination name</th><th scope="col">Transfer</th><th scope="col" class="numeric">Amount</th></tr></thead>
+                  <tbody id="review-rows"></tbody>
+                </table>
+              </div>
+              <div class="review-actions">
+                <span class="muted">Original file is never changed.</span>
+                <button id="edit-column-mapping" class="button button-secondary" type="button">Edit column mapping</button>
+                <button id="confirm-import" class="button button-primary" type="button">Import transactions</button>
+              </div>
+            </section>
+
+            <section id="transaction-editor" class="editor" aria-labelledby="editor-title" hidden>
+              <div class="review-heading">
+                <div><p class="eyebrow">UPDATE DETAILS</p><h3 id="editor-title">Edit transaction</h3></div>
+                <button id="cancel-edit" class="icon-button" type="button" aria-label="Cancel editing">×</button>
+              </div>
+              <form id="edit-form" class="edit-form">
+                <label>Date<input id="edit-date" type="date" required></label>
+                <label>Description<input id="edit-description" type="text" maxlength="160" required></label>
+                <label>Amount<input id="edit-amount" type="number" step="0.01" required></label>
+                <label>Category<select id="edit-category"></select></label>
+                <label>Subcategory<select id="edit-subcategory"></select></label>
+                <label>Source bank account<select id="edit-account"></select></label>
+                <label>Destination name (imported data)<input id="edit-destination-name" type="text"></label>
+                <label class="checkbox-label"><input id="edit-transfer" type="checkbox"> Internal transfer (exclude from totals)</label>
+                <div class="review-actions edit-actions">
+                  <button class="button button-primary" type="submit">Save changes</button>
+                </div>
+              </form>
+            </section>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Description</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">From account</th>
+                    <th scope="col">Destination name</th>
+                    <th scope="col" class="numeric">Amount</th>
+                    <th scope="col"><span class="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody id="transaction-rows"></tbody>
+              </table>
+              <div id="empty-state" class="empty-state">
+                <div class="empty-illustration" aria-hidden="true">↗</div>
+                <h3 id="empty-title">Your overview starts with a file</h3>
+                <p id="empty-copy">Choose a CSV or JSON transaction export to review and add it. Nothing is sent anywhere.</p>
+                <button id="empty-import-button" class="button button-secondary" type="button">Choose a file</button>
+              </div>
+            </div>
+            <div class="table-footer">
+              <span id="visible-count" class="muted">0 transactions</span>
+              <div class="export-actions">
+                <button id="export-csv" class="text-button" type="button">Download transactions CSV</button>
+                <button id="export-json" class="text-button" type="button">Download backup JSON</button>
+                <button id="save-folder" class="button button-secondary" type="button" disabled>Save to data folder</button>
+              </div>
+            </div>
+          </section>
+
+          <aside class="side-column">
+            <section class="panel category-panel">
+              <div class="panel-heading compact-heading">
+                <div><p class="eyebrow">SPENDING BREAKDOWN</p><h2>By category</h2></div>
+              </div>
+              <div id="category-breakdown" class="category-breakdown">
+                <p class="muted">Spending categories will appear here.</p>
+              </div>
+            </section>
+            <section class="panel master-panel">
+              <div class="panel-heading compact-heading">
+                <div><p class="eyebrow">KEEP IT ORGANIZED</p><h2>Categories</h2></div>
+              </div>
+              <form id="category-form" class="category-form">
+                <label for="new-category" class="sr-only">New category name</label>
+                <input id="new-category" type="text" maxlength="40" placeholder="Add a category…" required>
+                <label for="new-category-parent" class="sr-only">Parent category (optional)</label>
+                <select id="new-category-parent" aria-label="Parent category">
+                  <option value="">New top-level category</option>
+                </select>
+                <button class="button button-secondary" type="submit" aria-label="Add category">Add</button>
+              </form>
+              <ul id="category-list" class="category-list"></ul>
+            </section>
+            <section class="panel account-panel">
+              <div class="panel-heading compact-heading">
+                <div><p class="eyebrow">LOCAL MASTER DATA</p><h2>Bank accounts</h2></div>
+              </div>
+              <form id="account-form" class="account-form">
+                <label for="new-account-name" class="sr-only">Friendly account name</label>
+                <input id="new-account-name" type="text" maxlength="50" placeholder="Account name" required>
+                <label for="new-account-number" class="sr-only">Bank account number</label>
+                <input id="new-account-number" type="text" maxlength="64" placeholder="Account number / IBAN" required>
+                <button class="button button-secondary" type="submit">Add account</button>
+              </form>
+              <p class="muted account-help">Numbers stay in your local data files; transaction lists show friendly names.</p>
+              <ul id="account-list" class="category-list"></ul>
+            </section>
+          </aside>
+        </div>
+
+        <footer class="page-footer">
+          <span>FinOverzicht runs in your browser. No bank connections, accounts, analytics, or external services.</span>
+          <a href="README.md">Privacy &amp; storage details</a>
+        </footer>
+        </div>
+
+        <section id="category-rules-view" class="rules-view" aria-labelledby="rules-title" hidden>
+          <header class="rules-page-heading">
+            <div>
+              <p class="eyebrow">AUTOMATE CATEGORIZATION</p>
+              <h1 id="rules-title">Category rules</h1>
+              <p class="intro-copy">Rules run from top to bottom on imported transactions. The first match wins; otherwise the saved category is used.</p>
+            </div>
+          </header>
+          <div class="rules-grid">
+            <section class="panel rule-form-panel" aria-labelledby="rule-form-title">
+              <div class="panel-heading compact-heading">
+                <div><p class="eyebrow">ADD A RULE</p><h2 id="rule-form-title">Match and categorize</h2></div>
+              </div>
+              <form id="category-rule-form" class="rule-form">
+                <label for="rule-match-type">Match condition</label>
+                <select id="rule-match-type" required>
+                  <option value="destinationAccountNumber">Destination account number matches</option>
+                  <option value="destinationAccountName">Destination name contains</option>
+                  <option value="descriptionContains">Description contains</option>
+                  <option value="importedCategoryContains">Imported category contains</option>
+                </select>
+                <label for="rule-match-value">Value to match</label>
+                <input id="rule-match-value" type="text" required>
+                <p id="rule-match-help" class="muted">Account numbers are matched exactly, ignoring spaces and letter case.</p>
+                <label for="rule-target-category">Assign category</label>
+                <select id="rule-target-category" required></select>
+                <label for="rule-target-subcategory">Assign subcategory (optional)</label>
+                <select id="rule-target-subcategory"></select>
+                <button class="button button-primary" type="submit">Add category rule</button>
+              </form>
+              <p class="muted rules-storage-note">Rules apply to future imports and do not recategorize existing transactions.</p>
+            </section>
+            <section class="panel rule-list-panel" aria-labelledby="rule-list-title">
+              <div class="panel-heading compact-heading">
+                <div><p class="eyebrow">PRIORITY ORDER</p><h2 id="rule-list-title">Rules</h2></div>
+              </div>
+              <p class="muted rule-order-help">Drag rules to reorder them, or use Move up and Move down for keyboard-accessible ordering.</p>
+              <p id="category-rules-empty" class="muted" hidden>No category rules yet. Add one to categorize matching imports.</p>
+              <ol id="category-rule-list" class="category-rule-list" aria-label="Category rules in priority order"></ol>
+              <p id="rule-reorder-status" class="sr-only" aria-live="polite"></p>
+            </section>
+          </div>
+          <div class="rules-persistence-actions">
+            <span class="muted">Rules are stored in your selected folder or included in a JSON backup.</span>
+            <div class="export-actions">
+              <button id="rules-export-json" class="text-button" type="button">Download backup JSON</button>
+              <button id="rules-save-folder" class="button button-secondary" type="button" disabled>Save to data folder</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

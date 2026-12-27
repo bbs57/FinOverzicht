@@ -1,0 +1,15 @@
+# Local transaction exports and account/category/rule data
+*.csv
+transactions.csv
+categories.json
+accounts.json
+rules.json
+*backup*.json
+backups/
+FinOverzicht/
+
+# Local credentials and tool state
+.env
+.env.*
+.DS_Store
+Thumbs.db

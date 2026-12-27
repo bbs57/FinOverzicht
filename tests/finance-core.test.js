@@ -1,0 +1,322 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const FinanceCore = require("../finance-core.js");
+
+test("parses quoted CSV fields and European decimal amounts", () => {
+  const result = FinanceCore.parseImport(
+    'Datum;Omschrijving;Bedrag;Categorie\r\n31/12/2026;"Koffie; met melk";-12,50;Food\r\n',
+    "statement.csv",
+  );
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.transactions, [
+    {
+      date: "2026-12-31",
+      description: "Koffie; met melk",
+      amount: -12.5,
+      category: "Food",
+      importedCategory: "Food",
+      subcategory: "",
+      accountNumber: "",
+      destinationAccountNumber: "",
+      destinationAccountName: "",
+      transfer: false,
+    },
+  ]);
+});
+
+test("exports semicolon transaction CSV and round-trips delimited values", () => {
+  const transaction = {
+    date: "2026-05-01",
+    description: 'Transfer; "weekend"',
+    amount: -12.5,
+    category: "Household",
+    subcategory: "Shared; home",
+    accountNumber: "NL00FROM",
+    destinationAccountNumber: "NL00TO",
+    destinationAccountName: "Savings; shared",
+    transfer: true,
+  };
+  const csv = FinanceCore.transactionsToCsv([transaction]);
+  assert.match(csv, /^\uFEFFdate;description;amount;category;subcategory;accountNumber;destinationAccountNumber;destinationAccountName;transfer\r\n/);
+  const result = FinanceCore.parseImport(csv, "transactions.csv");
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.transactions, [{
+    ...transaction,
+    importedCategory: transaction.category,
+  }]);
+
+  const commaImport = FinanceCore.parseImport(
+    "date,description,amount\n2026-05-02,Existing comma export,-3\n",
+    "older-transactions.csv",
+  );
+  assert.deepEqual(commaImport.errors, []);
+  assert.equal(commaImport.transactions[0].description, "Existing comma export");
+});
+
+test("imports subcategory, source/destination accounts, and transfer marker", () => {
+  const result = FinanceCore.parseImport(
+    "date,description,amount,category,subcategory,IBAN,destinationAccountNumber,internal transfer\n2026-05-01,Move,-25,Hobbies,Me,NL00TEST123,NL00SAV456,true\n",
+    "accounts.csv",
+  );
+  assert.equal(result.transactions[0].category, "Hobbies");
+  assert.equal(result.transactions[0].subcategory, "Me");
+  assert.equal(result.transactions[0].accountNumber, "NL00TEST123");
+  assert.equal(result.transactions[0].destinationAccountNumber, "NL00SAV456");
+  assert.equal(result.transactions[0].destinationAccountName, "");
+  assert.equal(result.transactions[0].transfer, true);
+});
+
+test("suggests known CSV columns and leaves unrecognized columns unmapped", () => {
+  const inspection = FinanceCore.inspectImport(
+    "date,description,amount,Merchant reference\n2026-05-01,Groceries,-25,ABC123\n",
+    "bank.csv",
+  );
+  assert.deepEqual(inspection.headers, ["date", "description", "amount", "Merchant reference"]);
+  assert.deepEqual(inspection.suggestedMapping, ["date", "description", "amount", ""]);
+  assert.deepEqual(inspection.sampleRows[0], ["2026-05-01", "Groceries", "-25", "ABC123"]);
+});
+
+test("maps custom CSV headers to transaction fields", () => {
+  const result = FinanceCore.parseImport(
+    "Booking,Counterparty,Debit or credit,Reference,Source account,To account number,Beneficiary name\n2026-05-01,Transfer,-25,REF7,NL00FROM,NL00TO,Savings\n",
+    "bank.csv",
+    ["date", "description", "amount", "", "accountNumber", "destinationAccountNumber", "destinationAccountName"],
+  );
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.transactions[0].date, "2026-05-01");
+  assert.equal(result.transactions[0].description, "Transfer");
+  assert.equal(result.transactions[0].amount, -25);
+  assert.equal(result.transactions[0].accountNumber, "NL00FROM");
+  assert.equal(result.transactions[0].destinationAccountNumber, "NL00TO");
+  assert.equal(result.transactions[0].destinationAccountName, "Savings");
+});
+
+test("keeps transfer-to names separate from destination account numbers", () => {
+  const result = FinanceCore.parseImport(
+    "date,description,amount,transferTo,destinationAccountNumber,transfer\n2026-05-01,Move,-25,  Savings account  ,NL00SAV456,true\n",
+    "transfers.csv",
+  );
+  assert.equal(result.transactions[0].destinationAccountName, "  Savings account  ");
+  assert.equal(result.transactions[0].destinationAccountNumber, "NL00SAV456");
+});
+
+test("maps custom JSON transaction properties while retaining backup master data", () => {
+  const text = JSON.stringify({
+    categories: [{ name: "Travel", subcategories: ["Bus"] }],
+    accounts: [{ number: "NL00BANK", name: "Everyday" }],
+    transactions: [{ Booked: "2026-06-01", Party: "Bus", Net: -4, Source: "NL00BANK" }],
+  });
+  const inspection = FinanceCore.inspectImport(text, "custom.json");
+  const result = FinanceCore.parseImport(text, "custom.json", ["date", "description", "amount", "accountNumber"]);
+  assert.deepEqual(inspection.suggestedMapping, ["", "", "", ""]);
+  assert.equal(result.transactions[0].description, "Bus");
+  assert.equal(result.transactions[0].amount, -4);
+  assert.equal(result.transactions[0].accountNumber, "NL00BANK");
+  assert.deepEqual(result.categories, [{ name: "Travel", subcategories: ["Bus"] }]);
+  assert.deepEqual(result.accounts, [{ number: "NL00BANK", name: "Everyday" }]);
+});
+
+test("reports required CSV fields that remain unmapped and rejects duplicate field mappings", () => {
+  const text = "Posting,Details,Value\n2026-05-01,Groceries,-25\n";
+  const missingRequired = FinanceCore.parseImport(text, "bank.csv", ["", "", ""]);
+  assert.equal(missingRequired.transactions.length, 0);
+  assert.match(missingRequired.errors[0].message, /Missing required CSV columns: date, description, amount/);
+
+  const duplicate = FinanceCore.parseImport(text, "bank.csv", ["date", "date", "amount"]);
+  assert.equal(duplicate.transactions.length, 0);
+  assert.match(duplicate.errors[0].message, /More than one column is mapped to date/);
+});
+
+test("matches imported categories to the saved master and defaults unknown or missing values", () => {
+  const categories = [
+    { name: "Uncategorized", subcategories: [] },
+    { name: "Food", subcategories: ["Groceries"] },
+  ];
+  assert.deepEqual(FinanceCore.resolveCategory("food", "groceries", categories), {
+    category: "Food",
+    subcategory: "Groceries",
+  });
+  assert.deepEqual(FinanceCore.resolveCategory("Travel", "Bus", categories), {
+    category: "Uncategorized",
+    subcategory: "",
+  });
+  assert.deepEqual(FinanceCore.resolveCategory("", "", categories), {
+    category: "Uncategorized",
+    subcategory: "",
+  });
+  assert.deepEqual(FinanceCore.resolveCategory("Food", "Dining", categories), {
+    category: "Food",
+    subcategory: "",
+  });
+});
+
+test("applies the first matching category rule across all supported conditions", () => {
+  const categories = [
+    { name: "Uncategorized", subcategories: [] },
+    { name: "Food", subcategories: ["Groceries"] },
+    { name: "Travel", subcategories: [] },
+    { name: "Household", subcategories: [] },
+  ];
+  const transaction = {
+    description: "Online Grocery Store",
+    category: "Retail",
+    importedCategory: "Retail",
+    subcategory: "",
+    destinationAccountNumber: "NL00 42",
+  };
+  const rules = [
+    { type: "descriptionContains", value: "grocery", category: "Travel", subcategory: "" },
+    { type: "destinationAccountNumber", value: "nl0042", category: "Food", subcategory: "Groceries" },
+    { type: "importedCategoryContains", value: "retail", category: "Household", subcategory: "" },
+  ];
+  assert.deepEqual(FinanceCore.applyCategoryRules(transaction, rules, categories), {
+    ...transaction,
+    category: "Travel",
+    subcategory: "",
+  });
+  assert.equal(FinanceCore.applyCategoryRules(
+    transaction,
+    [rules[1]],
+    categories,
+  ).category, "Food");
+  assert.equal(FinanceCore.applyCategoryRules(
+    transaction,
+    [rules[2]],
+    categories,
+  ).category, "Household");
+});
+
+test("matches destination names with case-insensitive contains and trimmed rule text", () => {
+  const categories = [
+    { name: "Uncategorized", subcategories: [] },
+    { name: "Transfers", subcategories: [] },
+  ];
+  const transaction = {
+    category: "Uncategorized",
+    importedCategory: "Unknown",
+    destinationAccountName: "  Savings for Sam  ",
+  };
+  const nameRule = {
+    type: "destinationAccountName",
+    value: " savings for ",
+    category: "Transfers",
+    subcategory: "",
+  };
+  assert.equal(FinanceCore.applyCategoryRules(transaction, [nameRule], categories).category, "Transfers");
+  assert.equal(FinanceCore.applyCategoryRules(
+    transaction,
+    [{ ...nameRule, value: "SAVINGS" }],
+    categories,
+  ).category, "Transfers");
+  assert.equal(FinanceCore.applyCategoryRules(
+    transaction,
+    [{ ...nameRule, value: "Checking" }],
+    categories,
+  ).category, "Uncategorized");
+});
+
+test("parses category and account metadata from JSON backups", () => {
+  const result = FinanceCore.parseImport(
+    JSON.stringify({
+      categories: [{ name: "Hobbies", subcategories: ["Me", "Wife"] }],
+      accounts: [{ number: "NL00TEST123", name: "Everyday" }],
+      transactions: [{
+        date: "2026-05-01",
+        description: "Transfer",
+        amount: -20,
+        category: "Hobbies",
+        subcategory: "Me",
+        accountNumber: "NL00TEST123",
+        destinationAccountNumber: "NL00SAV456",
+        destinationAccountName: "Savings",
+        transfer: true,
+      }],
+    }),
+    "backup.json",
+  );
+  assert.deepEqual(result.categories, [{ name: "Hobbies", subcategories: ["Me", "Wife"] }]);
+  assert.deepEqual(result.accounts, [{ number: "NL00TEST123", name: "Everyday" }]);
+  assert.equal(result.transactions[0].subcategory, "Me");
+  assert.equal(result.transactions[0].accountNumber, "NL00TEST123");
+  assert.equal(result.transactions[0].destinationAccountNumber, "NL00SAV456");
+  assert.equal(result.transactions[0].destinationAccountName, "Savings");
+  assert.equal(result.transactions[0].transfer, true);
+});
+
+test("does not import malformed quoted CSV rows", () => {
+  const result = FinanceCore.parseImport(
+    'date,description,amount\n2026-03-01,"Broken"tail,-5\n2026-03-02,Valid,-8\n',
+    "statement.csv",
+  );
+  assert.deepEqual(result.transactions.map((transaction) => transaction.description), ["Valid"]);
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0].line, 2);
+});
+
+test("retains valid rows and reports malformed values with source line numbers", () => {
+  const result = FinanceCore.parseImport(
+    "date,description,amount\n2026-02-30,Invalid date,-4\n2026-02-28,Valid,-8.25\n",
+    "statement.csv",
+  );
+  assert.equal(result.transactions.length, 1);
+  assert.equal(result.transactions[0].description, "Valid");
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0].line, 2);
+});
+
+test("rejects non-numeric amounts instead of coercing them", () => {
+  const result = FinanceCore.parseImport(
+    "date,description,amount\n2026-04-01,Invalid amount,not-money\n",
+    "statement.csv",
+  );
+  assert.equal(result.transactions.length, 0);
+  assert.match(result.errors[0].message, /Amount must be a valid number/);
+});
+
+test("reads trailing negative signs and rejects misplaced signs", () => {
+  assert.equal(FinanceCore.parseAmount("1.234,50-"), -1234.5);
+  assert.equal(FinanceCore.parseAmount("1-2"), null);
+});
+
+test("parses JSON snapshots and reports unsupported formats", () => {
+  const snapshot = FinanceCore.parseImport(
+    '{"categories":["Food"],"transactions":[{"date":"2026-01-02","description":"Groceries","amount":"-9.75"}]}',
+    "backup.json",
+  );
+  assert.deepEqual(snapshot.categories, ["Food"]);
+  assert.equal(snapshot.transactions[0].amount, -9.75);
+  assert.match(FinanceCore.parseImport("", "statement.xlsx").errors[0].message, /Unsupported file format/);
+});
+
+test("summarizes positive income, negative spending and category totals", () => {
+  const summary = FinanceCore.summarize([
+    { amount: 100, category: "Income" },
+    { amount: -25, category: "Food" },
+    { amount: -10, category: "Food" },
+    { amount: -5, category: "Other" },
+  ]);
+  assert.equal(summary.income, 100);
+  assert.equal(summary.spending, 40);
+  assert.equal(summary.balance, 60);
+  assert.equal(summary.transferCount, 0);
+  assert.deepEqual(Object.fromEntries(Object.entries(summary.spendingByCategory)), { Food: 35, Other: 5 });
+  assert.deepEqual(Object.fromEntries(Object.entries(summary.spendingBySubcategory)), {});
+});
+
+test("excludes marked internal transfers from totals and category breakdowns", () => {
+  const summary = FinanceCore.summarize([
+    { amount: 100, category: "Income" },
+    { amount: -25, category: "Hobbies", subcategory: "Me" },
+    { amount: -10, category: "Hobbies", subcategory: "Wife" },
+    { amount: -100, category: "Uncategorized", transfer: true },
+    { amount: 100, category: "Uncategorized", transfer: true },
+  ]);
+  assert.equal(summary.spending, 35);
+  assert.equal(summary.balance, 65);
+  assert.equal(summary.transferCount, 2);
+  assert.equal(summary.spendingByCategory.Hobbies, 35);
+  assert.equal(summary.spendingBySubcategory.Hobbies.Me, 25);
+  assert.equal(summary.spendingBySubcategory.Hobbies.Wife, 10);
+});
