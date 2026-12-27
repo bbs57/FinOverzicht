@@ -237,23 +237,24 @@ function renderYearlyOverview() {
 
   const body = $("#yearly-matrix-rows");
   body.replaceChildren();
-  const makeMatrixRow = (categoryName, categoryRowSpan, label, measure, totals, rowClass, isSubcategory) => {
+  for (const matrixRow of FinanceCore.yearlyMatrixRows(summary.categories)) {
     const row = document.createElement("tr");
-    row.className = rowClass;
-    if (categoryName && !isSubcategory) row.classList.add("year-category-start");
-    if (categoryName) {
+    row.className = matrixRow.rowClass;
+    if (matrixRow.categoryName && !matrixRow.isSubcategory) row.classList.add("year-category-start");
+    if (matrixRow.categoryName) {
       const categoryCell = document.createElement("th");
       categoryCell.scope = "row";
-      categoryCell.rowSpan = categoryRowSpan;
-      categoryCell.textContent = categoryName;
-      if (isSubcategory) categoryCell.classList.add("year-subcategory-label");
+      categoryCell.rowSpan = matrixRow.categoryRowSpan;
+      categoryCell.textContent = matrixRow.categoryName;
+      if (matrixRow.isSubcategory) categoryCell.classList.add("year-subcategory-label");
+      else categoryCell.classList.add("year-category-label");
       row.append(categoryCell);
     }
     const measureCell = document.createElement("td");
-    measureCell.className = `year-measure year-measure-${measure.toLocaleLowerCase()}`;
-    measureCell.textContent = label;
+    measureCell.className = `year-measure year-measure-${matrixRow.measure.toLocaleLowerCase()}`;
+    measureCell.textContent = matrixRow.label;
     row.append(measureCell);
-    for (const amount of totals.monthly) {
+    for (const amount of matrixRow.totals.monthly) {
       const cell = document.createElement("td");
       cell.className = "numeric";
       cell.textContent = formatAmount(amount);
@@ -261,18 +262,9 @@ function renderYearlyOverview() {
     }
     const totalCell = document.createElement("td");
     totalCell.className = "numeric year-total-cell";
-    totalCell.textContent = formatAmount(totals.total);
+    totalCell.textContent = formatAmount(matrixRow.totals.total);
     row.append(totalCell);
     body.append(row);
-  };
-  for (const category of summary.categories) {
-    const categorySpan = 2 + category.subcategories.length * 2;
-    makeMatrixRow(category.name, categorySpan, "Income", "Income", category.income, "year-category-row", false);
-    makeMatrixRow("", 0, "Spending", "Spending", category.spending, "year-category-row", false);
-    for (const subcategory of category.subcategories) {
-      makeMatrixRow(subcategory.name, 2, "Income", "Income", subcategory.income, "year-subcategory-row", true);
-      makeMatrixRow("", 0, "Spending", "Spending", subcategory.spending, "year-subcategory-row", true);
-    }
   }
   $("#yearly-empty-note").hidden = state.transactions.some((transaction) =>
     !transaction.transfer && String(transaction.date || "").startsWith(`${state.yearlyYear}-`));

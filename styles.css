@@ -215,10 +215,14 @@ tbody tr:last-child td { border-bottom: 0; }
 .yearly-matrix { min-width: 1160px; table-layout: fixed; }
 .yearly-matrix th, .yearly-matrix td { padding: 6px 7px; font-size: 9px; }
 .yearly-matrix thead th { position: sticky; z-index: 1; top: 0; background: #fff; }
+.yearly-matrix thead th:first-child { left: 0; z-index: 3; }
+.yearly-matrix thead th:nth-child(2) { left: 155px; z-index: 3; }
 .yearly-matrix th:first-child { width: 155px; }
 .yearly-matrix th:nth-child(2) { width: 76px; }
 .yearly-matrix th:not(:first-child):not(:nth-child(2)) { width: 67px; }
 .yearly-matrix th[scope="row"] { color: #43554b; font-size: 10px; font-weight: 700; letter-spacing: 0; text-align: left; text-transform: none; vertical-align: middle; }
+.yearly-matrix .year-category-label, .yearly-matrix .year-subcategory-label { position: sticky; z-index: 2; left: 0; background: #fff; }
+.yearly-matrix .year-measure { position: sticky; z-index: 2; left: 155px; background: #fff; }
 .yearly-matrix .year-measure { color: #57665e; font-size: 9px; }
 .yearly-matrix .year-measure-income { color: var(--green-dark); }
 .yearly-matrix .year-measure-spending { color: #a64d45; }

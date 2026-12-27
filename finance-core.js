@@ -597,5 +597,39 @@
     };
   }
 
-  return { delimiterFor, parseDelimited, parseDate, parseAmount, inspectImport, parseImport, resolveCategory, applyCategoryRules, transactionsToCsv, summarize, summarizeYear };
+  function yearlyMatrixRows(categories) {
+    const rows = [];
+    for (const category of Array.isArray(categories) ? categories : []) {
+      const categoryRows = [];
+      if (category.income.total > 0) {
+        categoryRows.push({ label: "Income", measure: "Income", totals: category.income, rowClass: "year-category-row" });
+      }
+      if (category.spending.total > 0) {
+        categoryRows.push({ label: "Spending", measure: "Spending", totals: category.spending, rowClass: "year-category-row" });
+      }
+      if (categoryRows.length) {
+        categoryRows[0].categoryName = category.name;
+        categoryRows[0].categoryRowSpan = categoryRows.length;
+        rows.push(...categoryRows);
+      }
+      for (const subcategory of category.subcategories) {
+        const subcategoryRows = [];
+        if (subcategory.income.total > 0) {
+          subcategoryRows.push({ label: "Income", measure: "Income", totals: subcategory.income, rowClass: "year-subcategory-row" });
+        }
+        if (subcategory.spending.total > 0) {
+          subcategoryRows.push({ label: "Spending", measure: "Spending", totals: subcategory.spending, rowClass: "year-subcategory-row" });
+        }
+        if (subcategoryRows.length) {
+          subcategoryRows[0].categoryName = `${category.name} · ${subcategory.name}`;
+          subcategoryRows[0].categoryRowSpan = subcategoryRows.length;
+          subcategoryRows[0].isSubcategory = true;
+          rows.push(...subcategoryRows);
+        }
+      }
+    }
+    return rows;
+  }
+
+  return { delimiterFor, parseDelimited, parseDate, parseAmount, inspectImport, parseImport, resolveCategory, applyCategoryRules, transactionsToCsv, summarize, summarizeYear, yearlyMatrixRows };
 });

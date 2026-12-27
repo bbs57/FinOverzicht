@@ -346,3 +346,55 @@ test("summarizes yearly income and spending by month and category hierarchy", ()
   assert.equal(summary.categories.find((category) => category.name === "Unused").spending.total, 0);
   assert.equal(summary.categories.some((category) => category.name === "Travel"), false);
 });
+
+test("yearly matrix rows omit categories and subcategories without activity", () => {
+  const summary = FinanceCore.summarizeYear([
+    { date: "2025-01-02", amount: -8, category: "Active", subcategory: "Used" },
+    { date: "2025-01-03", amount: -20, category: "Transfer only", subcategory: "Moved", transfer: true },
+  ], 2025, [
+    { name: "Unused", subcategories: ["No activity"] },
+    { name: "Active", subcategories: ["Used", "Unused child"] },
+    { name: "Transfer only", subcategories: ["Moved"] },
+  ]);
+  const rows = FinanceCore.yearlyMatrixRows(summary.categories);
+  assert.deepEqual(rows.map((row) => [row.categoryName || "", row.label]), [
+    ["Active", "Spending"],
+    ["Active · Used", "Spending"],
+  ]);
+  assert.equal(rows[0].categoryRowSpan, 1);
+  assert.equal(rows[1].categoryRowSpan, 1);
+});
+
+test("yearly matrix rows show only active income and spending measures", () => {
+  const summary = FinanceCore.summarizeYear([
+    { date: "2025-01-02", amount: 25, category: "Mixed", subcategory: "Income only" },
+    { date: "2025-02-02", amount: -12, category: "Mixed", subcategory: "Spending only" },
+  ], 2025, []);
+  const rows = FinanceCore.yearlyMatrixRows(summary.categories);
+  assert.deepEqual(rows.map((row) => [row.categoryName || "", row.label]), [
+    ["Mixed", "Income"],
+    ["", "Spending"],
+    ["Mixed · Income only", "Income"],
+    ["Mixed · Spending only", "Spending"],
+  ]);
+  assert.equal(rows[0].categoryRowSpan, 2);
+  assert.equal(rows[2].categoryRowSpan, 1);
+  assert.equal(rows[3].categoryRowSpan, 1);
+  assert.equal(summary.categories[0].income.total, 25);
+  assert.equal(summary.categories[0].spending.total, 12);
+});
+
+test("yearly matrix excludes transfer-only activity without changing totals or transfer counts", () => {
+  const summary = FinanceCore.summarizeYear([
+    { date: "2025-01-02", amount: 40, category: "Income" },
+    { date: "2025-01-03", amount: -15, category: "Food", transfer: true },
+    { date: "2025-01-04", amount: 15, category: "Food", transfer: true },
+  ], 2025, [{ name: "Food", subcategories: ["Moved"] }]);
+  const rows = FinanceCore.yearlyMatrixRows(summary.categories);
+  assert.deepEqual(rows.map((row) => [row.categoryName || "", row.measure, row.totals.total]), [
+    ["Income", "Income", 40],
+  ]);
+  assert.equal(summary.categories.reduce((total, category) => total + category.income.total, 0), 40);
+  assert.equal(summary.categories.reduce((total, category) => total + category.spending.total, 0), 0);
+  assert.equal(summary.transferCount, 2);
+});
