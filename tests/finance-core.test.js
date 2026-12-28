@@ -118,15 +118,43 @@ test("maps custom JSON transaction properties while retaining backup master data
   assert.deepEqual(result.accounts, [{ number: "NL00BANK", name: "Everyday" }]);
 });
 
-test("reports required CSV fields that remain unmapped and rejects duplicate field mappings", () => {
+test("requires mapped date and amount fields and rejects duplicate field mappings", () => {
   const text = "Posting,Details,Value\n2026-05-01,Groceries,-25\n";
   const missingRequired = FinanceCore.parseImport(text, "bank.csv", ["", "", ""]);
   assert.equal(missingRequired.transactions.length, 0);
-  assert.match(missingRequired.errors[0].message, /Missing required CSV columns: date, description, amount/);
+  assert.match(missingRequired.errors[0].message, /Missing required CSV columns: date, amount/);
 
   const duplicate = FinanceCore.parseImport(text, "bank.csv", ["date", "date", "amount"]);
   assert.equal(duplicate.transactions.length, 0);
   assert.match(duplicate.errors[0].message, /More than one column is mapped to date/);
+});
+
+test("imports blank or unmapped descriptions while still requiring date and amount", () => {
+  const blankDescription = FinanceCore.parseImport(
+    "date,description,amount\n2026-05-01,,-25\n",
+    "blank-description.csv",
+  );
+  assert.deepEqual(blankDescription.errors, []);
+  assert.equal(blankDescription.transactions[0].description, "");
+
+  const unmappedDescription = FinanceCore.parseImport(
+    "date,amount\n2026-05-02,-3\n",
+    "missing-description-column.csv",
+  );
+  assert.deepEqual(unmappedDescription.errors, []);
+  assert.equal(unmappedDescription.transactions[0].description, "");
+
+  const missingDate = FinanceCore.parseImport(
+    "description,amount\nGroceries,-25\n",
+    "missing-date.csv",
+  );
+  assert.match(missingDate.errors[0].message, /Missing required CSV columns: date/);
+
+  const missingAmount = FinanceCore.parseImport(
+    "date,description\n2026-05-01,Groceries\n",
+    "missing-amount.csv",
+  );
+  assert.match(missingAmount.errors[0].message, /Missing required CSV columns: amount/);
 });
 
 test("matches imported categories to the saved master and defaults unknown or missing values", () => {
@@ -215,6 +243,38 @@ test("matches destination names with case-insensitive contains and trimmed rule 
     [{ ...nameRule, value: "Checking" }],
     categories,
   ).category, "Uncategorized");
+});
+
+test("reapplies matching rules only to Uncategorized non-transfer transactions", () => {
+  const categories = [
+    { name: "Uncategorized", subcategories: [] },
+    { name: "Food", subcategories: ["Groceries"] },
+    { name: "Travel", subcategories: [] },
+  ];
+  const transactions = [
+    { description: "Market", importedCategory: "Food", category: "Food", subcategory: "", transfer: false },
+    { description: "Train", importedCategory: "Travel", category: "Travel", subcategory: "", transfer: false },
+    { description: "Market transfer", importedCategory: "Food", category: "Uncategorized", subcategory: "", transfer: true },
+    { description: "Market", importedCategory: "Food", category: "Uncategorized", subcategory: "", transfer: false },
+    { description: "Train uncategorized", importedCategory: "Travel", category: "Uncategorized", subcategory: "", transfer: false },
+    { description: "Market", importedCategory: "Food", category: "", subcategory: "", transfer: false },
+  ];
+  const rules = [{
+    type: "descriptionContains",
+    value: "market",
+    category: "Food",
+    subcategory: "Groceries",
+  }];
+
+  const result = FinanceCore.reapplyCategoryRules(transactions, rules, categories);
+
+  assert.equal(result.appliedCount, 1);
+  assert.equal(result.transactions[0], transactions[0]);
+  assert.equal(result.transactions[1], transactions[1]);
+  assert.equal(result.transactions[2], transactions[2]);
+  assert.deepEqual(result.transactions[3], { ...transactions[3], category: "Food", subcategory: "Groceries" });
+  assert.equal(result.transactions[4], transactions[4]);
+  assert.equal(result.transactions[5], transactions[5]);
 });
 
 test("parses category and account metadata from JSON backups", () => {

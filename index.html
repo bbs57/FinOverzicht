@@ -121,7 +121,7 @@
                 <div>
                   <p class="eyebrow">STEP 1 OF 2 · MAP FILE COLUMNS</p>
                   <h3 id="column-mapping-title">Match columns to transaction fields</h3>
-                  <p id="column-mapping-note" class="muted">Unknown columns are ignored. Required fields: Date, Description, and Amount.</p>
+                  <p id="column-mapping-note" class="muted">Unknown columns are ignored. Required fields: Date and Amount; Description is optional.</p>
                 </div>
                 <button id="cancel-column-mapping" class="icon-button" type="button" aria-label="Cancel import">×</button>
               </div>
@@ -360,13 +360,14 @@
                 <select id="rule-target-subcategory"></select>
                 <button class="button button-primary" type="submit">Add category rule</button>
               </form>
-              <p class="muted rules-storage-note">Rules apply to future imports and do not recategorize existing transactions.</p>
+              <p class="muted rules-storage-note">Rules apply automatically to future imports. Use the action on this page to apply them to existing Uncategorized transactions.</p>
             </section>
             <section class="panel rule-list-panel" aria-labelledby="rule-list-title">
               <div class="panel-heading compact-heading">
                 <div><p class="eyebrow">PRIORITY ORDER</p><h2 id="rule-list-title">Rules</h2></div>
               </div>
               <p class="muted rule-order-help">Drag rules to reorder them, or use Move up and Move down for keyboard-accessible ordering.</p>
+              <button id="apply-category-rules" class="button button-secondary" type="button" disabled>Apply rules to Uncategorized transactions</button>
               <p id="category-rules-empty" class="muted" hidden>No category rules yet. Add one to categorize matching imports.</p>
               <ol id="category-rule-list" class="category-rule-list" aria-label="Category rules in priority order"></ol>
               <p id="rule-reorder-status" class="sr-only" aria-live="polite"></p>

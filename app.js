@@ -795,6 +795,7 @@ function renderAll() {
   renderYearlyOverview();
   $("#save-folder").disabled = !state.directoryHandle;
   $("#rules-save-folder").disabled = !state.directoryHandle;
+  $("#apply-category-rules").disabled = state.categoryRules.length === 0;
 }
 
 const importFields = [
@@ -816,7 +817,7 @@ function renderColumnMapping() {
   panel.hidden = false;
   $("#import-review").hidden = true;
   $("#column-mapping-note").textContent =
-    `${draft.inspection.format.toUpperCase()} · ${draft.inspection.headers.length} columns. Unknown columns are ignored. Required fields: Date, Description, and Amount.`;
+    `${draft.inspection.format.toUpperCase()} · ${draft.inspection.headers.length} columns. Unknown columns are ignored. Required fields: Date and Amount; Description is optional.`;
 
   const errors = $("#column-mapping-errors");
   errors.replaceChildren();
@@ -1307,6 +1308,16 @@ $("#edit-form").addEventListener("submit", (event) => {
 $("#overview-nav").addEventListener("click", () => showAppView("overview"));
 $("#yearly-overview-nav").addEventListener("click", () => showAppView("yearly"));
 $("#category-rules-nav").addEventListener("click", () => showAppView("rules"));
+$("#apply-category-rules").addEventListener("click", () => {
+  const result = FinanceCore.reapplyCategoryRules(state.transactions, state.categoryRules, state.categories);
+  state.transactions = result.transactions;
+  renderAll();
+  showNotice(
+    result.appliedCount
+      ? `Applied category rules to ${result.appliedCount} Uncategorized ${result.appliedCount === 1 ? "transaction" : "transactions"}. Save to your data folder or download a backup to keep this change.`
+      : "No Uncategorized transactions matched the current rules.",
+  );
+});
 $("#yearly-year").addEventListener("change", () => {
   state.yearlyYear = Number($("#yearly-year").value);
   state.yearlyDrillCategory = "";

@@ -280,7 +280,6 @@
     const amount = parseAmount(rawAmount);
     const problems = [];
     if (!date) problems.push("Date must be a valid YYYY-MM-DD or DD/MM/YYYY date.");
-    if (!description) problems.push("Description is required.");
     if (amount === null) problems.push("Amount must be a valid number.");
     if (problems.length) {
       errors.push({ line, message: problems.join(" ") });
@@ -338,7 +337,7 @@
     };
   }
 
-  function applyCategoryRules(transaction, rules, categoryDefinitions) {
+  function matchingCategoryRule(transaction, rules) {
     const importedCategory = transaction.importedCategory == null
       ? String(transaction.category || "")
       : String(transaction.importedCategory);
@@ -358,17 +357,44 @@
       } else if (rule.type === "importedCategoryContains") {
         matches = Boolean(value) && importedCategory.toLocaleLowerCase().includes(value.toLocaleLowerCase());
       }
-      if (matches) {
-        return {
-          ...transaction,
-          ...resolveCategory(rule.category, rule.subcategory, categoryDefinitions),
-        };
-      }
+      if (matches) return rule;
     }
+    return null;
+  }
+
+  function applyCategoryRules(transaction, rules, categoryDefinitions) {
+    const rule = matchingCategoryRule(transaction, rules);
+    if (rule) {
+      return {
+        ...transaction,
+        ...resolveCategory(rule.category, rule.subcategory, categoryDefinitions),
+      };
+    }
+    const importedCategory = transaction.importedCategory == null
+      ? String(transaction.category || "")
+      : String(transaction.importedCategory);
     return {
       ...transaction,
       ...resolveCategory(importedCategory, transaction.subcategory, categoryDefinitions),
     };
+  }
+
+  function reapplyCategoryRules(transactions, rules, categoryDefinitions) {
+    let appliedCount = 0;
+    const updatedTransactions = transactions.map((transaction) => {
+      if (
+        transaction.transfer
+        || String(transaction.category || "").trim().toLocaleLowerCase() !== "uncategorized"
+      ) return transaction;
+      const rule = matchingCategoryRule(transaction, rules);
+      if (!rule) return transaction;
+      appliedCount += 1;
+      return {
+        ...transaction,
+        ...resolveCategory(rule.category, rule.subcategory, categoryDefinitions),
+      };
+    });
+    return { transactions: updatedTransactions, appliedCount };
   }
 
   function transactionsToCsv(transactions) {
@@ -470,7 +496,7 @@
     errors.push(...mapping.errors);
     if (mapping.errors.length) return { transactions, categories, accounts, errors };
     const indexes = mapping.indexes;
-    const missingHeaders = ["date", "description", "amount"].filter((field) => indexes[field] < 0);
+    const missingHeaders = ["date", "amount"].filter((field) => indexes[field] < 0);
     if (missingHeaders.length) {
       errors.push({ line: parsedCsv.rows[0].line, message: `Missing required CSV columns: ${missingHeaders.join(", ")}.` });
       return { transactions, categories, accounts, errors };
@@ -631,5 +657,5 @@
     return rows;
   }
 
-  return { delimiterFor, parseDelimited, parseDate, parseAmount, inspectImport, parseImport, resolveCategory, applyCategoryRules, transactionsToCsv, summarize, summarizeYear, yearlyMatrixRows };
+  return { delimiterFor, parseDelimited, parseDate, parseAmount, inspectImport, parseImport, resolveCategory, applyCategoryRules, reapplyCategoryRules, transactionsToCsv, summarize, summarizeYear, yearlyMatrixRows };
 });

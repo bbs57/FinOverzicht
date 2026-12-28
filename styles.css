@@ -181,6 +181,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .rule-form input:focus, .rule-form select:focus { border-color: #77a98d; outline: 0; box-shadow: 0 0 0 3px rgba(37, 124, 83, 0.1); }
 .rule-form .muted, .rules-storage-note, .rule-order-help { margin: 0 0 4px; font-size: 10px; }
 .rules-storage-note { margin-top: 13px; }
+.rule-list-panel > #apply-category-rules { margin-bottom: 8px; }
 .category-rule-list { display: grid; gap: 7px; margin: 12px 0 0; padding: 0; list-style: none; }
 .category-rule-item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; padding: 10px; border: 1px solid #e5ebe6; border-radius: 8px; background: #fff; }
 .category-rule-item[draggable="true"] { cursor: grab; }
