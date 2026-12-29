@@ -73,6 +73,7 @@ h1 { margin-bottom: 7px; font-size: clamp(26px, 3vw, 36px); letter-spacing: -0.0
 .panel { min-width: 0; padding: 19px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
 .transactions-panel { padding-bottom: 14px; }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.panel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .panel-heading h2 { margin: 0; font-size: 19px; letter-spacing: -0.04em; }
 .panel-heading .eyebrow { margin-bottom: 2px; }
 .filters { display: flex; align-items: center; gap: 8px; margin: 17px 0 14px; }

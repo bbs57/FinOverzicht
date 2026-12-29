@@ -76,8 +76,11 @@
                 <p class="eyebrow">YOUR ACTIVITY</p>
                 <h2>Transactions</h2>
               </div>
-              <button id="import-button" class="button button-primary" type="button">＋ Import transactions</button>
-              <input id="file-input" type="file" accept=".csv,.json,text/csv,application/json" hidden>
+              <div class="panel-actions">
+                <button id="add-transaction-button" class="button button-secondary" type="button">＋ Add transaction</button>
+                <button id="import-button" class="button button-primary" type="button">＋ Import transactions</button>
+                <input id="file-input" type="file" accept=".csv,.json,text/csv,application/json" hidden>
+              </div>
             </div>
 
             <form id="filters" class="filters" autocomplete="off">
@@ -176,6 +179,10 @@
                 <label>Category<select id="edit-category"></select></label>
                 <label>Subcategory<select id="edit-subcategory"></select></label>
                 <label>Source bank account<select id="edit-account"></select></label>
+                <label>Destination bank account
+                  <input id="edit-destination-account-text" type="text" placeholder="Account number or IBAN (optional)">
+                  <select id="edit-destination-account" hidden></select>
+                </label>
                 <label>Destination name (imported data)<input id="edit-destination-name" type="text"></label>
                 <label class="checkbox-label"><input id="edit-transfer" type="checkbox"> Internal transfer (exclude from totals)</label>
                 <div class="review-actions edit-actions">

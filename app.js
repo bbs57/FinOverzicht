@@ -9,6 +9,7 @@ const state = {
   pendingImport: null,
   importDraft: null,
   activeEditId: null,
+  isAddingNew: false,
   directoryHandle: null,
   yearlyYear: null,
   yearlyDrillCategory: "",
@@ -701,6 +702,17 @@ function renderAccountControls() {
   for (const account of availableAccounts()) edit.add(new Option(account.name, account.number));
   edit.value = state.accounts.some((account) => account.number === previousAccount) ? previousAccount : "";
 
+  const editDestination = $("#edit-destination-account");
+  const previousDestination = editDestination.value;
+  editDestination.replaceChildren(new Option("None", ""));
+  for (const account of availableAccounts()) editDestination.add(new Option(account.name, account.number));
+  const destinationMatch = availableAccounts().find((account) =>
+    normalizeAccountNumber(account.number) === normalizeAccountNumber(previousDestination));
+  if (previousDestination && !destinationMatch) {
+    editDestination.add(new Option(accountDisplay(previousDestination), previousDestination));
+  }
+  editDestination.value = destinationMatch ? destinationMatch.number : (previousDestination || "");
+
   const review = $("#review-default-account");
   const previousReview = review.value;
   review.replaceChildren(new Option("Leave unassigned", ""));
@@ -1058,17 +1070,35 @@ function confirmImport() {
 }
 
 function openEditor(transaction) {
-  state.activeEditId = transaction.id;
-  $("#edit-date").value = transaction.date;
-  $("#edit-description").value = transaction.description;
-  $("#edit-amount").value = String(transaction.amount);
+  state.isAddingNew = !transaction;
+  state.activeEditId = transaction ? transaction.id : null;
+  $("#editor-title").textContent = transaction ? "Edit transaction" : "Add transaction";
   renderCategoryControls();
-  $("#edit-category").value = transaction.category;
-  renderSubcategoryOptions(transaction.category, transaction.subcategory);
-  $("#edit-transfer").checked = Boolean(transaction.transfer);
   renderAccountControls();
-  $("#edit-account").value = accountFor(transaction.accountNumber)?.number || "";
-  $("#edit-destination-name").value = transaction.destinationAccountName || "";
+  if (transaction) {
+    $("#edit-date").value = transaction.date;
+    $("#edit-description").value = transaction.description;
+    $("#edit-amount").value = String(transaction.amount);
+    $("#edit-category").value = transaction.category;
+    renderSubcategoryOptions(transaction.category, transaction.subcategory);
+    $("#edit-transfer").checked = Boolean(transaction.transfer);
+    $("#edit-account").value = accountFor(transaction.accountNumber)?.number || transaction.accountNumber || "";
+    $("#edit-destination-account-text").value = transaction.destinationAccountNumber || "";
+    $("#edit-destination-account").value = transaction.destinationAccountNumber || "";
+    $("#edit-destination-name").value = transaction.destinationAccountName || "";
+  } else {
+    $("#edit-date").value = new Date().toISOString().slice(0, 10);
+    $("#edit-description").value = "";
+    $("#edit-amount").value = "";
+    $("#edit-category").value = "Uncategorized";
+    renderSubcategoryOptions("Uncategorized", "");
+    $("#edit-transfer").checked = false;
+    $("#edit-account").value = "";
+    $("#edit-destination-account-text").value = "";
+    $("#edit-destination-account").value = "";
+    $("#edit-destination-name").value = "";
+  }
+  toggleDestinationAccountField();
   $("#transaction-editor").hidden = false;
   $("#transaction-editor").scrollIntoView({ behavior: "smooth", block: "nearest" });
   $("#edit-description").focus();
@@ -1076,7 +1106,32 @@ function openEditor(transaction) {
 
 function closeEditor() {
   state.activeEditId = null;
+  state.isAddingNew = false;
   $("#transaction-editor").hidden = true;
+}
+
+function toggleDestinationAccountField() {
+  const isTransfer = $("#edit-transfer").checked;
+  $("#edit-destination-account-text").hidden = isTransfer;
+  $("#edit-destination-account").hidden = !isTransfer;
+  if (isTransfer) {
+    const select = $("#edit-destination-account");
+    const currentValue = select.value;
+    select.replaceChildren(new Option("None", ""));
+    for (const account of availableAccounts()) {
+      select.add(new Option(account.name || `Account ${maskedAccountNumber(account.number)}`, account.number));
+    }
+    const match = availableAccounts().find((a) => normalizeAccountNumber(a.number) === normalizeAccountNumber(currentValue));
+    if (match) select.value = match.number;
+    else if (currentValue) {
+      select.add(new Option(accountDisplay(currentValue), currentValue));
+      select.value = currentValue;
+    }
+  } else {
+    const textInput = $("#edit-destination-account-text");
+    const select = $("#edit-destination-account");
+    if (select.value && !textInput.value) textInput.value = select.value;
+  }
 }
 
 function downloadFile(filename, contents, type) {
@@ -1306,6 +1361,7 @@ async function saveToFolder() {
   }
 }
 
+$("#add-transaction-button").addEventListener("click", () => openEditor(null));
 $("#import-button").addEventListener("click", () => $("#file-input").click());
 $("#empty-import-button").addEventListener("click", () => $("#file-input").click());
 $("#file-input").addEventListener("change", async (event) => {
@@ -1354,33 +1410,59 @@ $("#review-default-account").addEventListener("change", () => {
 });
 $("#filters").addEventListener("submit", (event) => event.preventDefault());
 $("#edit-category").addEventListener("change", () => renderSubcategoryOptions($("#edit-category").value, ""));
+$("#edit-transfer").addEventListener("change", toggleDestinationAccountField);
 $("#cancel-edit").addEventListener("click", closeEditor);
 $("#edit-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  const transaction = state.transactions.find((item) => item.id === state.activeEditId);
-  if (!transaction) return;
   const amount = Number($("#edit-amount").value);
   const date = FinanceCore.parseDate($("#edit-date").value);
   const description = $("#edit-description").value.trim();
   const transfer = $("#edit-transfer").checked;
   const destinationAccountName = $("#edit-destination-name").value;
+  const isTransfer = $("#edit-transfer").checked;
+  const destinationAccountNumber = isTransfer
+    ? $("#edit-destination-account").value
+    : $("#edit-destination-account-text").value.trim();
   if (!date || !description || !Number.isFinite(amount)) {
     showNotice("Enter a valid date, description, and amount before saving.", true);
     return;
   }
   const category = mergeCategory($("#edit-category").value, $("#edit-subcategory").value);
-  transaction.date = date;
-  transaction.description = description;
-  transaction.amount = amount;
-  transaction.category = category.category;
-  transaction.subcategory = category.subcategory;
-  transaction.accountNumber = $("#edit-account").value;
-  transaction.destinationAccountName = destinationAccountName;
-  transaction.transfer = transfer;
-  ensureAccount(transaction.accountNumber);
+  const accountNumber = $("#edit-account").value;
+  if (state.isAddingNew) {
+    state.transactions.push({
+      id: makeId(),
+      date,
+      description,
+      amount,
+      category: category.category,
+      subcategory: category.subcategory,
+      accountNumber,
+      destinationAccountNumber,
+      destinationAccountName,
+      transfer,
+    });
+    ensureAccount(accountNumber);
+    if (destinationAccountNumber) ensureAccount(destinationAccountNumber);
+    showNotice("Added transaction. Save to your folder or download a backup to keep this change.");
+  } else {
+    const transaction = state.transactions.find((item) => item.id === state.activeEditId);
+    if (!transaction) return;
+    transaction.date = date;
+    transaction.description = description;
+    transaction.amount = amount;
+    transaction.category = category.category;
+    transaction.subcategory = category.subcategory;
+    transaction.accountNumber = accountNumber;
+    transaction.destinationAccountNumber = destinationAccountNumber;
+    transaction.destinationAccountName = destinationAccountName;
+    transaction.transfer = transfer;
+    ensureAccount(transaction.accountNumber);
+    if (destinationAccountNumber) ensureAccount(destinationAccountNumber);
+    showNotice("Updated transaction. Save to your folder or download a backup to keep this change.");
+  }
   closeEditor();
   renderAll();
-  showNotice("Updated transaction. Save to your folder or download a backup to keep this change.");
 });
 
 $("#overview-nav").addEventListener("click", () => showAppView("overview"));
