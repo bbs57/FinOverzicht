@@ -580,11 +580,15 @@
         startingBalance,
         income: 0,
         spending: 0,
+        transferBalance: 0,
         balance: startingBalance,
       };
       accountRows.push(row);
       accountRowsByNumber.set(key, row);
     }
+    const updateAccountBalance = (row) => {
+      row.balance = row.startingBalance + row.income - row.spending + row.transferBalance;
+    };
     const ensureCategory = (name) => {
       const label = String(name || "Uncategorized").trim() || "Uncategorized";
       const key = label.toLocaleLowerCase();
@@ -611,28 +615,81 @@
       }
     }
 
+    const transactionList = Array.isArray(transactions) ? transactions : [];
+    const matchedTransferIndexes = new Set();
+    const skipTransferIndexes = new Set();
+    const transferCandidates = [];
+    transactionList.forEach((transaction, index) => {
+      const date = /^(\d{4})-(\d{2})-\d{2}$/.exec(String(transaction.date || ""));
+      if (!date || Number(date[1]) !== targetYear) return;
+      const month = Number(date[2]) - 1;
+      if (month < 0 || month > 11) return;
+      const amount = Number(transaction.amount);
+      if (!Number.isFinite(amount) || amount === 0) return;
+      const source = normalizeAccountNumber(transaction.accountNumber);
+      const destination = normalizeAccountNumber(transaction.destinationAccountNumber);
+      if (!source || !destination || source === destination) return;
+      if (!accountRowsByNumber.has(source) || !accountRowsByNumber.has(destination)) return;
+      transferCandidates.push({ index, date: date[0], amount, source, destination });
+    });
+    for (let left = 0; left < transferCandidates.length; left += 1) {
+      const candidate = transferCandidates[left];
+      if (matchedTransferIndexes.has(candidate.index)) continue;
+      for (let right = left + 1; right < transferCandidates.length; right += 1) {
+        const other = transferCandidates[right];
+        if (matchedTransferIndexes.has(other.index)) continue;
+        const isMirror = candidate.date === other.date
+          && candidate.source === other.destination
+          && candidate.destination === other.source
+          && Math.abs(candidate.amount + other.amount) < 0.000001;
+        if (!isMirror) continue;
+        matchedTransferIndexes.add(candidate.index);
+        matchedTransferIndexes.add(other.index);
+        // Keep the negative row when both statements contain the transfer.
+        skipTransferIndexes.add(candidate.amount < 0 ? other.index : candidate.index);
+        break;
+      }
+    }
+
     let transferCount = 0;
+    let transferBalance = 0;
     let income = 0;
     let spending = 0;
-    for (const transaction of Array.isArray(transactions) ? transactions : []) {
+    for (const [index, transaction] of transactionList.entries()) {
+      if (skipTransferIndexes.has(index)) continue;
       const date = /^(\d{4})-(\d{2})-\d{2}$/.exec(String(transaction.date || ""));
       if (!date || Number(date[1]) !== targetYear) continue;
       const month = Number(date[2]) - 1;
       if (month < 0 || month > 11) continue;
-      if (transaction.transfer) {
+      const amount = Number(transaction.amount);
+      const hasAmount = Number.isFinite(amount) && amount !== 0;
+      const accountRow = accountRowsByNumber.get(normalizeAccountNumber(transaction.accountNumber));
+      const destinationRow = accountRowsByNumber.get(normalizeAccountNumber(transaction.destinationAccountNumber));
+      const isTransfer = Boolean(transaction.transfer || destinationRow);
+      if (isTransfer) {
         transferCount += 1;
+        if (hasAmount) {
+          // The amount is signed from the source account's perspective.
+          if (accountRow) {
+            accountRow.transferBalance += amount;
+            updateAccountBalance(accountRow);
+          }
+          if (destinationRow) {
+            destinationRow.transferBalance -= amount;
+            updateAccountBalance(destinationRow);
+          }
+          transferBalance += (accountRow ? amount : 0) - (destinationRow ? amount : 0);
+        }
         continue;
       }
-      const amount = Number(transaction.amount);
-      if (!Number.isFinite(amount) || amount === 0) continue;
+      if (!hasAmount) continue;
       const kind = amount > 0 ? "income" : "spending";
       const value = Math.abs(amount);
       if (kind === "income") income += value;
       else spending += value;
-      const accountRow = accountRowsByNumber.get(normalizeAccountNumber(transaction.accountNumber));
       if (accountRow) {
         accountRow[kind] += value;
-        accountRow.balance = accountRow.startingBalance + accountRow.income - accountRow.spending;
+        updateAccountBalance(accountRow);
       }
       const category = ensureCategory(transaction.category);
       category[kind].monthly[month] += value;
@@ -659,7 +716,7 @@
       startingBalance,
       income,
       spending,
-      balance: startingBalance + income - spending,
+      balance: startingBalance + income - spending + transferBalance,
       accounts: accountRows,
       categories: [...categories.values()]
         .sort((left, right) => left.name.localeCompare(right.name))

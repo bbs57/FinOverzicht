@@ -242,7 +242,7 @@ function renderYearlyOverview() {
 
   $("#yearly-income-total").textContent = formatAmount(summary.income);
   $("#yearly-spending-total").textContent = formatAmount(summary.spending);
-  $("#yearly-transfer-note").textContent = `${summary.transferCount} internal transfer ${summary.transferCount === 1 ? "record" : "records"} excluded`;
+  $("#yearly-transfer-note").textContent = `${summary.transferCount} internal transfer ${summary.transferCount === 1 ? "record" : "records"} excluded from income/spending; included in current balances`;
   $("#yearly-starting-total").textContent = formatAmount(summary.startingBalance);
   $("#yearly-balance-total").textContent = formatAmount(summary.balance);
   $("#yearly-balance-total").classList.toggle("negative", summary.balance < 0);
@@ -316,7 +316,7 @@ function renderYearlyBalances(summary) {
     const result = document.createElement("div");
     result.className = "yearly-balance-result";
     const resultLabel = document.createElement("span");
-    resultLabel.textContent = "Calculated balance";
+    resultLabel.textContent = "Current balance";
     const resultValue = document.createElement("strong");
     resultValue.textContent = formatAmount(account.balance);
     resultValue.classList.toggle("negative", account.balance < 0);

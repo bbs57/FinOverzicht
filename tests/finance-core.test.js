@@ -476,7 +476,8 @@ test("includes yearly account starting balances in overall and per-account balan
     { date: "2026-01-15", amount: 100, category: "Income", accountNumber: "nl 00a" },
     { date: "2026-02-01", amount: -30, category: "Food", accountNumber: "NL00A" },
     { date: "2026-02-02", amount: -20, category: "Food", accountNumber: "NL00B" },
-    { date: "2026-03-01", amount: -50, category: "Food", accountNumber: "NL00A", transfer: true },
+    { date: "2026-03-01", amount: -50, category: "Food", accountNumber: "NL00A", destinationAccountNumber: "NL00B", transfer: true },
+    { date: "2026-03-01", amount: 50, category: "Food", accountNumber: "NL00B", destinationAccountNumber: "NL00A", transfer: true },
     { date: "2025-12-31", amount: -999, category: "Food", accountNumber: "NL00A" },
   ], 2026, [], [
     { number: "NL00A", name: "Everyday", startingBalances: { 2026: 1000 } },
@@ -492,9 +493,9 @@ test("includes yearly account starting balances in overall and per-account balan
   assert.equal(everyday.startingBalance, 1000);
   assert.equal(everyday.income, 100);
   assert.equal(everyday.spending, 30);
-  assert.equal(everyday.balance, 1070);
+  assert.equal(everyday.balance, 1020);
   const savings = summary.accounts.find((account) => account.number === "NL00B");
-  assert.equal(savings.balance, 180.5);
+  assert.equal(savings.balance, 230.5);
 });
 
 test("retains starting balances for a year without transactions", () => {

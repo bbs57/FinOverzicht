@@ -267,7 +267,7 @@
             <div>
               <p class="eyebrow">YOUR YEAR AT A GLANCE</p>
               <h1 id="yearly-overview-title">Yearly overview</h1>
-              <p class="intro-copy">Compare monthly income and spending by category. Amounts are shown as imported; marked internal transfers are excluded.</p>
+              <p class="intro-copy">Compare monthly income and spending by category. Marked internal transfers are excluded from income and spending, but included in current balances.</p>
             </div>
             <label class="year-select-label" for="yearly-year">Year
               <select id="yearly-year"></select>
@@ -287,7 +287,7 @@
               <strong id="yearly-starting-total">0.00</strong>
             </article>
             <article class="yearly-total-card yearly-total-balance">
-              <span>Net balance</span>
+              <span>Current balance</span>
               <strong id="yearly-balance-total">0.00</strong>
             </article>
             <p id="yearly-transfer-note" class="muted"></p>
@@ -300,7 +300,7 @@
                 <h2 id="yearly-balances-title">Starting balances</h2>
               </div>
             </div>
-            <p class="muted yearly-balances-help">Enter each own account's opening amount for <strong id="yearly-balance-year"></strong>. Starting balances are included in the net balance; internal transfers remain excluded.</p>
+            <p class="muted yearly-balances-help">Enter each own account's opening amount for <strong id="yearly-balance-year"></strong>. Starting balances and internal transfers are included in current balances; transfers do not count as income or spending. Mirrored statement rows are counted once.</p>
             <form id="yearly-balances-form" class="yearly-balances-form">
               <div id="yearly-balance-rows" class="yearly-balance-rows"></div>
               <p id="yearly-balances-empty" class="muted" hidden>Add a bank account in the overview to enter a starting balance.</p>
