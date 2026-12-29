@@ -12,6 +12,9 @@ const state = {
   directoryHandle: null,
   yearlyYear: null,
   yearlyDrillCategory: "",
+  editingCategory: null,
+  editingSubcategory: null,
+  editingParent: null,
 };
 
 const currencylessNumber = new Intl.NumberFormat(undefined, {
@@ -500,12 +503,13 @@ function renderCategoryControls() {
   for (const category of state.categories) {
     const count = state.transactions.filter((transaction) => transaction.category === category.name).length;
     const hasRules = state.categoryRules.some((rule) => rule.category === category.name);
+    const canEdit = category.name !== "Uncategorized";
     const parentItem = createMasterListItem(category.name, count, category.name === "Uncategorized" || Boolean(category.subcategories.length) || hasRules, () => {
       if (count || category.subcategories.length || hasRules || category.name === "Uncategorized") return;
       state.categories = state.categories.filter((candidate) => candidate !== category);
       renderAll();
       showNotice(`Removed category “${category.name}”. Save or download a backup to keep this change.`);
-    });
+    }, false, canEdit ? () => enterCategoryEditMode(category.name, "") : null);
     list.append(parentItem);
     for (const subcategory of category.subcategories) {
       const subCount = state.transactions.filter((transaction) => transaction.category === category.name && transaction.subcategory === subcategory).length;
@@ -515,13 +519,13 @@ function renderCategoryControls() {
         category.subcategories = category.subcategories.filter((candidate) => candidate !== subcategory);
         renderAll();
         showNotice(`Removed subcategory “${category.name} · ${subcategory}”. Save or download a backup to keep this change.`);
-      }, true);
+      }, true, () => enterCategoryEditMode(category.name, subcategory));
       list.append(childItem);
     }
   }
 }
 
-function createMasterListItem(name, count, alwaysDisabled, onRemove, isChild) {
+function createMasterListItem(name, count, alwaysDisabled, onRemove, isChild, onEdit) {
   const item = document.createElement("li");
   if (isChild) item.className = "category-subrow";
   const label = document.createElement("span");
@@ -532,6 +536,14 @@ function createMasterListItem(name, count, alwaysDisabled, onRemove, isChild) {
   const countLabel = document.createElement("span");
   countLabel.className = "category-count";
   countLabel.textContent = String(count);
+  const edit = document.createElement("button");
+  edit.className = "edit-category";
+  edit.type = "button";
+  edit.textContent = "✎";
+  edit.setAttribute("aria-label", `Edit ${name}`);
+  edit.title = "Edit";
+  if (onEdit) edit.addEventListener("click", onEdit);
+  else edit.disabled = true;
   const remove = document.createElement("button");
   remove.className = "remove-category";
   remove.type = "button";
@@ -540,7 +552,7 @@ function createMasterListItem(name, count, alwaysDisabled, onRemove, isChild) {
   remove.title = count ? "Reassign transactions first" : "Remove";
   remove.disabled = alwaysDisabled || count > 0;
   remove.addEventListener("click", onRemove);
-  meta.append(countLabel, remove);
+  meta.append(countLabel, edit, remove);
   item.append(label, meta);
   return item;
 }
@@ -825,14 +837,16 @@ function renderTransactions() {
 }
 
 function showAppView(view) {
-  const activeView = ["yearly", "rules"].includes(view) ? view : "overview";
+  const activeView = ["yearly", "rules", "config"].includes(view) ? view : "overview";
   $("#overview-view").hidden = activeView !== "overview";
   $("#yearly-overview-view").hidden = activeView !== "yearly";
   $("#category-rules-view").hidden = activeView !== "rules";
+  $("#config-view").hidden = activeView !== "config";
   for (const [viewName, selector] of [
     ["overview", "#overview-nav"],
     ["yearly", "#yearly-overview-nav"],
     ["rules", "#category-rules-nav"],
+    ["config", "#config-nav"],
   ]) {
     const button = $(selector);
     button.classList.toggle("is-active", viewName === activeView);
@@ -850,6 +864,7 @@ function renderAll() {
   renderYearlyOverview();
   $("#save-folder").disabled = !state.directoryHandle;
   $("#rules-save-folder").disabled = !state.directoryHandle;
+  $("#config-save-folder").disabled = !state.directoryHandle;
   $("#apply-category-rules").disabled = state.categoryRules.length === 0;
 }
 
@@ -1248,6 +1263,7 @@ async function chooseFolder() {
     $("#storage-detail").textContent = "Saves are kept in its FinOverzicht subfolder.";
     $("#save-folder").disabled = false;
     $("#rules-save-folder").disabled = false;
+    $("#config-save-folder").disabled = false;
   } catch (error) {
     if (error && error.name === "AbortError") return;
     showNotice(`Could not open that folder: ${error.message}`, true);
@@ -1326,6 +1342,8 @@ $("#export-csv").addEventListener("click", exportTransactions);
 $("#export-json").addEventListener("click", exportBackup);
 $("#rules-save-folder").addEventListener("click", saveToFolder);
 $("#rules-export-json").addEventListener("click", exportBackup);
+$("#config-save-folder").addEventListener("click", saveToFolder);
+$("#config-export-json").addEventListener("click", exportBackup);
 
 for (const control of [$("#search"), $("#category-filter"), $("#account-filter"), $("#type-filter"), $("#date-from"), $("#date-to")]) {
   control.addEventListener("input", renderTransactions);
@@ -1368,6 +1386,7 @@ $("#edit-form").addEventListener("submit", (event) => {
 $("#overview-nav").addEventListener("click", () => showAppView("overview"));
 $("#yearly-overview-nav").addEventListener("click", () => showAppView("yearly"));
 $("#category-rules-nav").addEventListener("click", () => showAppView("rules"));
+$("#config-nav").addEventListener("click", () => showAppView("config"));
 $("#apply-category-rules").addEventListener("click", () => {
   const result = FinanceCore.reapplyCategoryRules(state.transactions, state.categoryRules, state.categories);
   state.transactions = result.transactions;
@@ -1462,12 +1481,108 @@ $("#category-rule-list").addEventListener("drop", (event) => {
 });
 updateRuleMatchHelp();
 
+function enterCategoryEditMode(categoryName, subcategoryName) {
+  state.editingCategory = categoryName;
+  state.editingSubcategory = subcategoryName || null;
+  state.editingParent = subcategoryName ? categoryName : null;
+  const input = $("#new-category");
+  const parentSelect = $("#new-category-parent");
+  if (subcategoryName) {
+    input.value = subcategoryName;
+    parentSelect.value = categoryName;
+    parentSelect.disabled = true;
+  } else {
+    input.value = categoryName;
+    parentSelect.value = "";
+    parentSelect.disabled = true;
+  }
+  $("#category-form .button[type=submit]").textContent = "Save";
+  $("#category-form").classList.add("is-editing");
+  $("#cancel-category-edit").hidden = false;
+  input.focus();
+}
+
+function exitCategoryEditMode() {
+  state.editingCategory = null;
+  state.editingSubcategory = null;
+  state.editingParent = null;
+  $("#new-category").value = "";
+  $("#new-category-parent").value = "";
+  $("#new-category-parent").disabled = false;
+  $("#category-form .button[type=submit]").textContent = "Add";
+  $("#category-form").classList.remove("is-editing");
+  $("#cancel-category-edit").hidden = true;
+}
+
+$("#cancel-category-edit").addEventListener("click", exitCategoryEditMode);
+
 $("#category-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const input = $("#new-category");
   const name = input.value.trim();
   const parent = $("#new-category-parent").value;
   if (!name) return;
+
+  // Edit mode: renaming an existing category or subcategory
+  if (state.editingCategory) {
+    const oldCategoryName = state.editingCategory;
+    const oldSubcategoryName = state.editingSubcategory;
+    const category = state.categories.find((item) => item.name === oldCategoryName);
+    if (!category) {
+      exitCategoryEditMode();
+      return;
+    }
+
+    if (oldSubcategoryName) {
+      // Renaming a subcategory
+      if (name.toLocaleLowerCase() !== oldSubcategoryName.toLocaleLowerCase() &&
+          category.subcategories.some((item) => item.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        showNotice(`Subcategory “${name}” already exists under “${oldCategoryName}”.`, true);
+        return;
+      }
+      const index = category.subcategories.indexOf(oldSubcategoryName);
+      if (index >= 0) category.subcategories[index] = name;
+      // Update transactions
+      for (const transaction of state.transactions) {
+        if (transaction.category === oldCategoryName && transaction.subcategory === oldSubcategoryName) {
+          transaction.subcategory = name;
+        }
+      }
+      // Update category rules
+      for (const rule of state.categoryRules) {
+        if (rule.category === oldCategoryName && rule.subcategory === oldSubcategoryName) {
+          rule.subcategory = name;
+        }
+      }
+      showNotice(`Renamed subcategory “${oldCategoryName} · ${oldSubcategoryName}” to “${oldCategoryName} · ${name}”. Save or download a backup to keep this change.`);
+    } else {
+      // Renaming a top-level category
+      if (name.toLocaleLowerCase() !== oldCategoryName.toLocaleLowerCase() &&
+          state.categories.some((item) => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        showNotice(`Category “${name}” already exists.`, true);
+        return;
+      }
+      category.name = name;
+      // Update transactions
+      for (const transaction of state.transactions) {
+        if (transaction.category === oldCategoryName) {
+          transaction.category = name;
+        }
+      }
+      // Update category rules
+      for (const rule of state.categoryRules) {
+        if (rule.category === oldCategoryName) {
+          rule.category = name;
+        }
+      }
+      showNotice(`Renamed category “${oldCategoryName}” to “${name}”. Save or download a backup to keep this change.`);
+    }
+    exitCategoryEditMode();
+    renderAll();
+    return;
+  }
+
+  // Add mode: creating a new category or subcategory
   if (parent) {
     const category = state.categories.find((item) => item.name === parent);
     if (!category) return;

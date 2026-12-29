@@ -136,6 +136,11 @@ tbody tr:last-child td { border-bottom: 0; }
 .category-subrow .category-name::before { content: "↳ "; color: #99a69e; }
 .remove-category { display: grid; width: 23px; height: 23px; place-items: center; color: #9a625c; background: transparent; border: 0; border-radius: 5px; font-size: 14px; }
 .remove-category:hover:not(:disabled) { background: #fff0ee; }
+.edit-category { display: grid; width: 23px; height: 23px; place-items: center; color: #68766f; background: transparent; border: 0; border-radius: 5px; font-size: 12px; }
+.edit-category:hover:not(:disabled) { background: #eef2ef; color: var(--green-dark); }
+.edit-category:disabled { opacity: 0.3; cursor: not-allowed; }
+.category-form.is-editing { background: #f0f8f2; border: 1px solid #cfe1d5; border-radius: 8px; padding: 10px; margin: 14px 0 8px; }
+.category-form.is-editing input { background: #fff; }
 .account-name-cell { max-width: 130px; overflow: hidden; color: #59685f; text-overflow: ellipsis; white-space: nowrap; }
 .transfer-pill { display: inline-block; margin-top: 2px; border-radius: 99px; padding: 1px 5px; color: #71562e; background: #f8eddc; font-size: 8px; font-weight: 700; }
 .review-account-label { display: grid; gap: 4px; max-width: 290px; margin-top: 10px; color: #607067; font-size: 10px; font-weight: 650; }
@@ -226,6 +231,13 @@ tbody tr:last-child td { border-bottom: 0; }
 .yearly-balance-result strong.negative { color: var(--red); }
 .yearly-balances-form .review-actions { margin-top: 12px; }
 .yearly-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; gap: 15px; }
+.config-view { padding-top: 35px; }
+.config-page-heading { margin-bottom: 22px; }
+.config-page-heading h1 { margin-bottom: 7px; }
+.config-page-heading .intro-copy { max-width: 620px; }
+.config-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 15px; }
+.config-persistence-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 12px 15px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.config-persistence-actions > .muted { font-size: 10px; }
 .yearly-matrix-panel, .yearly-chart-panel { min-width: 0; }
 .yearly-matrix-help { margin: 7px 0 10px; font-size: 10px; }
 .yearly-empty-note { margin: 0 0 8px; padding: 8px 10px; border-radius: 7px; background: #f5f8f5; font-size: 10px; }
@@ -284,6 +296,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .account-panel { grid-column: 1 / -1; }
   .rules-grid { grid-template-columns: 1fr; }
   .yearly-grid { grid-template-columns: 1fr; }
+  .config-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 600px) {
@@ -314,6 +327,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .column-mapping-row { grid-template-columns: minmax(0, 1fr) minmax(130px, 42%); gap: 7px; }
   .rules-view { padding-top: 24px; }
   .yearly-view { padding-top: 24px; }
+  .config-view { padding-top: 24px; }
   .yearly-page-heading { align-items: flex-start; flex-direction: column; }
   .year-select-label { width: 100%; }
   .yearly-balance-row { grid-template-columns: 1fr; gap: 7px; }
@@ -322,6 +336,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .yearly-total-card { flex: 1; min-width: 120px; }
   #yearly-transfer-note { flex-basis: 100%; margin-left: 0; }
   .rules-persistence-actions { align-items: flex-start; flex-direction: column; }
+  .config-persistence-actions { align-items: flex-start; flex-direction: column; }
   .category-rule-item { grid-template-columns: 25px minmax(0, 1fr); gap: 8px; }
   .rule-actions { grid-column: 2; justify-content: flex-start; }
   .table-footer { align-items: flex-start; flex-direction: column; padding-top: 9px; }

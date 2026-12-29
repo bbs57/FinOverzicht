@@ -21,6 +21,7 @@
           <button id="overview-nav" class="nav-button is-active" type="button" aria-current="page">Overview</button>
           <button id="yearly-overview-nav" class="nav-button" type="button">Yearly overview</button>
           <button id="category-rules-nav" class="nav-button" type="button">Category rules</button>
+          <button id="config-nav" class="nav-button" type="button">Configuration</button>
         </nav>
         <div class="privacy-note"><span class="privacy-dot" aria-hidden="true"></span>Private by design. Your data stays here.</div>
       </header>
@@ -224,35 +225,6 @@
                 <p class="muted">Spending categories will appear here.</p>
               </div>
             </section>
-            <section class="panel master-panel">
-              <div class="panel-heading compact-heading">
-                <div><p class="eyebrow">KEEP IT ORGANIZED</p><h2>Categories</h2></div>
-              </div>
-              <form id="category-form" class="category-form">
-                <label for="new-category" class="sr-only">New category name</label>
-                <input id="new-category" type="text" maxlength="40" placeholder="Add a category…" required>
-                <label for="new-category-parent" class="sr-only">Parent category (optional)</label>
-                <select id="new-category-parent" aria-label="Parent category">
-                  <option value="">New top-level category</option>
-                </select>
-                <button class="button button-secondary" type="submit" aria-label="Add category">Add</button>
-              </form>
-              <ul id="category-list" class="category-list"></ul>
-            </section>
-            <section class="panel account-panel">
-              <div class="panel-heading compact-heading">
-                <div><p class="eyebrow">LOCAL MASTER DATA</p><h2>Bank accounts</h2></div>
-              </div>
-              <form id="account-form" class="account-form">
-                <label for="new-account-name" class="sr-only">Friendly account name</label>
-                <input id="new-account-name" type="text" maxlength="50" placeholder="Account name" required>
-                <label for="new-account-number" class="sr-only">Bank account number</label>
-                <input id="new-account-number" type="text" maxlength="64" placeholder="Account number / IBAN" required>
-                <button class="button button-secondary" type="submit">Add account</button>
-              </form>
-              <p class="muted account-help">Numbers stay in your local data files; transaction lists show friendly names.</p>
-              <ul id="account-list" class="category-list"></ul>
-            </section>
           </aside>
         </div>
 
@@ -403,6 +375,54 @@
             <div class="export-actions">
               <button id="rules-export-json" class="text-button" type="button">Download backup JSON</button>
               <button id="rules-save-folder" class="button button-secondary" type="button" disabled>Save to data folder</button>
+            </div>
+          </div>
+        </section>
+        <section id="config-view" class="config-view" aria-labelledby="config-title" hidden>
+          <header class="config-page-heading">
+            <div>
+              <p class="eyebrow">MASTER DATA</p>
+              <h1 id="config-title">Configuration</h1>
+              <p class="intro-copy">Manage your categories and bank accounts. These settings are used across all views.</p>
+            </div>
+          </header>
+          <div class="config-grid">
+            <section class="panel master-panel" aria-labelledby="config-categories-title">
+              <div class="panel-heading compact-heading">
+                <div><p class="eyebrow">KEEP IT ORGANIZED</p><h2 id="config-categories-title">Categories</h2></div>
+              </div>
+              <form id="category-form" class="category-form">
+                <label for="new-category" class="sr-only">New category name</label>
+                <input id="new-category" type="text" maxlength="40" placeholder="Add a category…" required>
+                <label for="new-category-parent" class="sr-only">Parent category (optional)</label>
+                <select id="new-category-parent" aria-label="Parent category">
+                  <option value="">New top-level category</option>
+                </select>
+                <button class="button button-secondary" type="submit" aria-label="Add category">Add</button>
+                <button id="cancel-category-edit" class="button button-secondary" type="button" hidden>Cancel</button>
+              </form>
+              <ul id="category-list" class="category-list"></ul>
+            </section>
+            <section class="panel account-panel" aria-labelledby="config-accounts-title">
+              <div class="panel-heading compact-heading">
+                <div><p class="eyebrow">LOCAL MASTER DATA</p><h2 id="config-accounts-title">Bank accounts</h2></div>
+              </div>
+              <form id="account-form" class="account-form">
+                <label for="new-account-name" class="sr-only">Friendly account name</label>
+                <input id="new-account-name" type="text" maxlength="50" placeholder="Account name" required>
+                <label for="new-account-number" class="sr-only">Bank account number</label>
+                <input id="new-account-number" type="text" maxlength="64" placeholder="Account number / IBAN" required>
+                <button class="button button-secondary" type="submit">Add account</button>
+              </form>
+              <p class="muted account-help">Numbers stay in your local data files; transaction lists show friendly names.</p>
+              <ul id="account-list" class="category-list"></ul>
+            </section>
+          </div>
+          <div class="config-persistence-actions">
+            <span class="muted">Changes are stored in your selected folder or included in a JSON backup.</span>
+            <div class="export-actions">
+              <button id="config-export-json" class="text-button" type="button">Download backup JSON</button>
+              <button id="config-save-folder" class="button button-secondary" type="button" disabled>Save to data folder</button>
             </div>
           </div>
         </section>
