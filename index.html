@@ -272,51 +272,41 @@
             <p id="yearly-transfer-note" class="muted"></p>
           </div>
           <p id="yearly-view-status" class="sr-only" role="status" aria-live="polite"></p>
-          <section class="panel yearly-balances-panel" aria-labelledby="yearly-balances-title">
-            <div class="panel-heading compact-heading">
-              <div>
-                <p class="eyebrow">OWN BANK ACCOUNTS</p>
-                <h2 id="yearly-balances-title">Starting balances</h2>
-              </div>
-            </div>
-            <p class="muted yearly-balances-help">Enter each own account's opening amount for <strong id="yearly-balance-year"></strong>. Starting balances and internal transfers are included in current balances; transfers do not count as income or spending. Mirrored statement rows are counted once.</p>
-            <form id="yearly-balances-form" class="yearly-balances-form">
-              <div id="yearly-balance-rows" class="yearly-balance-rows"></div>
-              <p id="yearly-balances-empty" class="muted" hidden>Add a bank account in the overview to enter a starting balance.</p>
-              <div class="review-actions">
-                <span class="muted">Save to your data folder or download a backup to keep changes.</span>
-                <button id="save-yearly-balances" class="button button-secondary" type="submit">Save starting balances</button>
-              </div>
-            </form>
-          </section>
-          <div class="yearly-grid">
-            <section class="panel yearly-matrix-panel" aria-labelledby="yearly-matrix-title">
-              <div class="panel-heading compact-heading">
-                <div>
-                  <p class="eyebrow">MONTH BY MONTH</p>
-                  <h2 id="yearly-matrix-title">Category matrix</h2>
+          <div class="yearly-top-grid">
+            <div class="yearly-left-column">
+              <section class="panel yearly-balances-panel" aria-labelledby="yearly-balances-title">
+                <div class="panel-heading compact-heading">
+                  <div>
+                    <p class="eyebrow">OWN BANK ACCOUNTS</p>
+                    <h2 id="yearly-balances-title">Starting balances</h2>
+                  </div>
                 </div>
-              </div>
-              <p class="muted yearly-matrix-help">Income and spending are separate; both are shown as positive amounts. Category totals include their subcategories.</p>
-              <p id="yearly-empty-note" class="muted yearly-empty-note" hidden>No non-transfer transactions for this year yet. The matrix excludes marked transfers.</p>
-              <div class="table-wrap yearly-matrix-wrap">
-                <table class="yearly-matrix">
-                  <caption id="yearly-matrix-caption" class="sr-only">Monthly income and spending by category for the selected year.</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Category</th>
-                      <th scope="col">Type</th>
-                      <th scope="col">Jan</th><th scope="col">Feb</th><th scope="col">Mar</th>
-                      <th scope="col">Apr</th><th scope="col">May</th><th scope="col">Jun</th>
-                      <th scope="col">Jul</th><th scope="col">Aug</th><th scope="col">Sep</th>
-                      <th scope="col">Oct</th><th scope="col">Nov</th><th scope="col">Dec</th>
-                      <th scope="col">Year total</th>
-                    </tr>
-                  </thead>
-                  <tbody id="yearly-matrix-rows"></tbody>
-                </table>
-              </div>
-            </section>
+                <p class="muted yearly-balances-help">Enter each own account's opening amount for <strong id="yearly-balance-year"></strong>. Starting balances and internal transfers are included in current balances; transfers do not count as income or spending. Mirrored statement rows are counted once.</p>
+                <form id="yearly-balances-form" class="yearly-balances-form">
+                  <div id="yearly-balance-rows" class="yearly-balance-rows"></div>
+                  <p id="yearly-balances-empty" class="muted" hidden>Add a bank account in the overview to enter a starting balance.</p>
+                  <div class="review-actions">
+                    <span class="muted">Save to your data folder or download a backup to keep changes.</span>
+                    <button id="save-yearly-balances" class="button button-secondary" type="submit">Save starting balances</button>
+                  </div>
+                </form>
+              </section>
+              <section class="panel yearly-monthly-bar-panel" aria-labelledby="yearly-monthly-bar-title">
+                <div class="panel-heading compact-heading">
+                  <div>
+                    <p class="eyebrow">MONTHLY FLOW</p>
+                    <h2 id="yearly-monthly-bar-title">Income vs spending</h2>
+                  </div>
+                </div>
+                <p id="yearly-monthly-bar-subtitle" class="muted yearly-monthly-bar-subtitle"></p>
+                <svg id="yearly-monthly-bar-chart" class="yearly-monthly-bar-chart" role="img" aria-labelledby="yearly-monthly-bar-svg-title yearly-monthly-bar-svg-desc"></svg>
+                <div id="yearly-monthly-bar-legend" class="yearly-monthly-bar-legend">
+                  <span class="yearly-bar-legend-item"><span class="yearly-bar-swatch yearly-bar-swatch-income"></span>Income</span>
+                  <span class="yearly-bar-legend-item"><span class="yearly-bar-swatch yearly-bar-swatch-spending"></span>Spending</span>
+                </div>
+                <p id="yearly-monthly-bar-empty" class="muted yearly-monthly-bar-empty" hidden>No income or spending for this selection.</p>
+              </section>
+            </div>
             <section class="panel yearly-chart-panel" aria-labelledby="yearly-chart-title">
               <div class="panel-heading compact-heading yearly-chart-heading">
                 <div>
@@ -332,6 +322,33 @@
               <ul id="yearly-chart-legend" class="yearly-chart-legend" aria-label="Spending categories"></ul>
             </section>
           </div>
+          <section class="panel yearly-matrix-panel" aria-labelledby="yearly-matrix-title">
+            <div class="panel-heading compact-heading">
+              <div>
+                <p class="eyebrow">MONTH BY MONTH</p>
+                <h2 id="yearly-matrix-title">Category matrix</h2>
+              </div>
+            </div>
+            <p class="muted yearly-matrix-help">Income and spending are separate; both are shown as positive amounts. Category totals include their subcategories.</p>
+            <p id="yearly-empty-note" class="muted yearly-empty-note" hidden>No non-transfer transactions for this year yet. The matrix excludes marked transfers.</p>
+            <div class="table-wrap yearly-matrix-wrap">
+              <table class="yearly-matrix">
+                <caption id="yearly-matrix-caption" class="sr-only">Monthly income and spending by category for the selected year.</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Category</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Jan</th><th scope="col">Feb</th><th scope="col">Mar</th>
+                    <th scope="col">Apr</th><th scope="col">May</th><th scope="col">Jun</th>
+                    <th scope="col">Jul</th><th scope="col">Aug</th><th scope="col">Sep</th>
+                    <th scope="col">Oct</th><th scope="col">Nov</th><th scope="col">Dec</th>
+                    <th scope="col">Year total</th>
+                  </tr>
+                </thead>
+                <tbody id="yearly-matrix-rows"></tbody>
+              </table>
+            </div>
+          </section>
         </section>
 
         <section id="category-rules-view" class="rules-view" aria-labelledby="rules-title" hidden>

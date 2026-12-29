@@ -216,7 +216,17 @@ tbody tr:last-child td { border-bottom: 0; }
 #yearly-transfer-note { align-self: center; margin: 0 0 0 auto; font-size: 10px; }
 .yearly-total-balance strong { color: var(--green-dark); }
 .yearly-total-balance strong.negative { color: var(--red); }
-.yearly-balances-panel { margin-bottom: 15px; }
+.yearly-top-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; gap: 15px; margin-bottom: 15px; }
+.yearly-left-column { display: grid; gap: 15px; align-content: start; min-width: 0; }
+.yearly-monthly-bar-panel { min-width: 0; }
+.yearly-monthly-bar-subtitle { margin: 7px 0 10px; font-size: 10px; }
+.yearly-monthly-bar-chart { display: block; width: 100%; height: auto; }
+.yearly-monthly-bar-legend { display: flex; gap: 16px; margin-top: 8px; }
+.yearly-bar-legend-item { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 10px; }
+.yearly-bar-swatch { width: 10px; height: 10px; border-radius: 2px; }
+.yearly-bar-swatch-income { background: var(--green); }
+.yearly-bar-swatch-spending { background: #a64d45; }
+.yearly-monthly-bar-empty { margin: 20px 0; padding: 18px 10px; border-radius: 8px; background: #f5f8f5; font-size: 11px; text-align: center; }
 .yearly-balances-help { margin: 7px 0 12px; font-size: 10px; }
 .yearly-balance-rows { display: grid; gap: 8px; }
 .yearly-balance-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(130px, 190px) minmax(140px, 1fr); align-items: center; gap: 12px; padding: 9px 10px; border: 1px solid #e5ebe6; border-radius: 8px; background: #fbfcfb; }
@@ -231,7 +241,6 @@ tbody tr:last-child td { border-bottom: 0; }
 .yearly-balance-result strong { color: var(--green-dark); font-size: 13px; font-variant-numeric: tabular-nums; }
 .yearly-balance-result strong.negative { color: var(--red); }
 .yearly-balances-form .review-actions { margin-top: 12px; }
-.yearly-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; gap: 15px; }
 .config-view { padding-top: 35px; }
 .config-page-heading { margin-bottom: 22px; }
 .config-page-heading h1 { margin-bottom: 7px; }
@@ -296,7 +305,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .side-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .account-panel { grid-column: 1 / -1; }
   .rules-grid { grid-template-columns: 1fr; }
-  .yearly-grid { grid-template-columns: 1fr; }
+  .yearly-top-grid { grid-template-columns: 1fr; }
   .config-grid { grid-template-columns: 1fr; }
 }
 

@@ -286,6 +286,7 @@ function renderYearlyOverview() {
   $("#yearly-empty-note").hidden = state.transactions.some((transaction) =>
     !transaction.transfer && String(transaction.date || "").startsWith(`${state.yearlyYear}-`));
   renderYearlyPie(summary, drillCategory);
+  renderYearlyMonthlyBar(summary, drillCategory);
 }
 
 function renderYearlyBalances(summary) {
@@ -467,6 +468,139 @@ function renderYearlyPie(summary, drillCategory) {
     item.append(button);
     legend.append(item);
   });
+}
+
+function renderYearlyMonthlyBar(summary, drillCategory) {
+  const svg = $("#yearly-monthly-bar-chart");
+  const subtitle = $("#yearly-monthly-bar-subtitle");
+  const empty = $("#yearly-monthly-bar-empty");
+  svg.replaceChildren();
+
+  const months = summary.months;
+  let incomeMonthly;
+  let spendingMonthly;
+  if (drillCategory) {
+    incomeMonthly = drillCategory.income.monthly;
+    spendingMonthly = drillCategory.spending.monthly;
+    subtitle.textContent = `${drillCategory.name} · ${summary.year}`;
+  } else {
+    incomeMonthly = Array(12).fill(0);
+    spendingMonthly = Array(12).fill(0);
+    for (const category of summary.categories) {
+      for (let m = 0; m < 12; m += 1) {
+        incomeMonthly[m] += category.income.monthly[m];
+        spendingMonthly[m] += category.spending.monthly[m];
+      }
+    }
+    subtitle.textContent = `All categories · ${summary.year}`;
+  }
+
+  const hasData = incomeMonthly.some((v) => v > 0) || spendingMonthly.some((v) => v > 0);
+  if (!hasData) {
+    empty.hidden = false;
+    subtitle.textContent = "";
+    return;
+  }
+  empty.hidden = true;
+
+  const W = 600;
+  const H = 180;
+  const padLeft = 36;
+  const padRight = 8;
+  const padTop = 12;
+  const padBottom = 24;
+  const chartW = W - padLeft - padRight;
+  const chartH = H - padTop - padBottom;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+  const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+  title.id = "yearly-monthly-bar-svg-title";
+  title.textContent = `Monthly income and spending${drillCategory ? ` for ${drillCategory.name}` : ""}`;
+  const desc = document.createElementNS("http://www.w3.org/2000/svg", "desc");
+  desc.id = "yearly-monthly-bar-svg-desc";
+  desc.textContent = "Grouped bar chart showing income and spending for each month of the year.";
+  svg.append(title, desc);
+
+  const maxValue = Math.max(...incomeMonthly, ...spendingMonthly, 1);
+  const groupW = chartW / 12;
+  const barW = Math.min(14, groupW / 3);
+  const barGap = 2;
+
+  // Y-axis grid lines and labels
+  const gridColor = "#e5e9e4";
+  const labelColor = "#87938b";
+  for (let i = 0; i <= 4; i += 1) {
+    const value = (maxValue / 4) * i;
+    const y = padTop + chartH - (value / maxValue) * chartH;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", String(padLeft));
+    line.setAttribute("y1", String(y));
+    line.setAttribute("x2", String(W - padRight));
+    line.setAttribute("y2", String(y));
+    line.setAttribute("stroke", gridColor);
+    line.setAttribute("stroke-width", "1");
+    svg.append(line);
+    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    label.setAttribute("x", String(padLeft - 4));
+    label.setAttribute("y", String(y + 3));
+    label.setAttribute("text-anchor", "end");
+    label.setAttribute("font-size", "8");
+    label.setAttribute("fill", labelColor);
+    label.textContent = formatAmount(value);
+    svg.append(label);
+  }
+
+  // Bars
+  for (let m = 0; m < 12; m += 1) {
+    const groupX = padLeft + m * groupW;
+    const centerX = groupX + groupW / 2;
+
+    const incomeVal = incomeMonthly[m];
+    const spendingVal = spendingMonthly[m];
+    const incomeH = (incomeVal / maxValue) * chartH;
+    const spendingH = (spendingVal / maxValue) * chartH;
+    const baseY = padTop + chartH;
+
+    // Income bar (left)
+    if (incomeVal > 0) {
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("x", String(centerX - barW - barGap / 2));
+      rect.setAttribute("y", String(baseY - incomeH));
+      rect.setAttribute("width", String(barW));
+      rect.setAttribute("height", String(incomeH));
+      rect.setAttribute("fill", "#1b7658");
+      rect.setAttribute("rx", "2");
+      const t = document.createElementNS("http://www.w3.org/2000/svg", "title");
+      t.textContent = `${months[m]} income: ${formatAmount(incomeVal)}`;
+      rect.append(t);
+      svg.append(rect);
+    }
+
+    // Spending bar (right)
+    if (spendingVal > 0) {
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("x", String(centerX + barGap / 2));
+      rect.setAttribute("y", String(baseY - spendingH));
+      rect.setAttribute("width", String(barW));
+      rect.setAttribute("height", String(spendingH));
+      rect.setAttribute("fill", "#a64d45");
+      rect.setAttribute("rx", "2");
+      const t = document.createElementNS("http://www.w3.org/2000/svg", "title");
+      t.textContent = `${months[m]} spending: ${formatAmount(spendingVal)}`;
+      rect.append(t);
+      svg.append(rect);
+    }
+
+    // Month label
+    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    label.setAttribute("x", String(centerX));
+    label.setAttribute("y", String(H - 8));
+    label.setAttribute("text-anchor", "middle");
+    label.setAttribute("font-size", "9");
+    label.setAttribute("fill", labelColor);
+    label.textContent = months[m];
+    svg.append(label);
+  }
 }
 
 function renderCategoryControls() {
