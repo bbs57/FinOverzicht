@@ -7,6 +7,7 @@
     <meta name="description" content="A private, local-first personal finance overview.">
     <title>FinOverzicht — your money, in view</title>
     <link rel="stylesheet" href="styles.css">
+    <script src="vendor/xlsx.full.min.js" defer></script>
     <script src="finance-core.js" defer></script>
     <script src="app.js" defer></script>
   </head>
@@ -79,7 +80,7 @@
               <div class="panel-actions">
                 <button id="add-transaction-button" class="button button-secondary" type="button">＋ Add transaction</button>
                 <button id="import-button" class="button button-primary" type="button">＋ Import transactions</button>
-                <input id="file-input" type="file" accept=".csv,.json,text/csv,application/json" hidden>
+                <input id="file-input" type="file" accept=".csv,.json,.xls,.xlsx,text/csv,application/json,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
               </div>
             </div>
 
@@ -209,7 +210,7 @@
               <div id="empty-state" class="empty-state">
                 <div class="empty-illustration" aria-hidden="true">↗</div>
                 <h3 id="empty-title">Your overview starts with a file</h3>
-                <p id="empty-copy">Choose a CSV or JSON transaction export to review and add it. Nothing is sent anywhere.</p>
+                <p id="empty-copy">Choose a CSV, JSON, or Excel transaction export to review and add it. Nothing is sent anywhere.</p>
                 <button id="empty-import-button" class="button button-secondary" type="button">Choose a file</button>
               </div>
             </div>

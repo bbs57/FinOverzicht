@@ -146,6 +146,94 @@
     return mapping;
   }
 
+  function tableFormat(filename) {
+    const name = String(filename || "").toLowerCase();
+    if (name.endsWith(".xlsx")) return "xlsx";
+    if (name.endsWith(".xls")) return "xls";
+    return "csv";
+  }
+
+  function tableData(rows) {
+    return Array.from(Array.isArray(rows) ? rows : [], (row) => Array.isArray(row) ? Array.from(row) : []);
+  }
+
+  function tableHeaders(row) {
+    return Array.from(row, (header) => String(header == null ? "" : header));
+  }
+
+  function excelParser() {
+    if (typeof globalThis !== "undefined" && globalThis.XLSX) return globalThis.XLSX;
+    if (typeof require === "function") {
+      try {
+        return require("./vendor/xlsx.full.min.js");
+      } catch (error) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function readExcelRows(data) {
+    const XLSX = excelParser();
+    if (!XLSX) throw new Error("The Excel parser is not loaded.");
+    const bytes = typeof ArrayBuffer !== "undefined" && data instanceof ArrayBuffer ? new Uint8Array(data) : data;
+    const workbook = XLSX.read(bytes, { type: "array", cellDates: true });
+    const sheetName = workbook.SheetNames[0];
+    if (!sheetName) throw new Error("The Excel workbook does not contain a worksheet.");
+    return XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+      header: 1,
+      raw: true,
+      defval: "",
+    });
+  }
+
+  function inspectTable(rows, filename) {
+    const table = tableData(rows);
+    const format = tableFormat(filename);
+    const emptyMessage = format === "csv" ? "The CSV file is empty." : "The Excel worksheet is empty.";
+    if (!table.length || !table[0].length) {
+      return { format, headers: [], sampleRows: [], suggestedMapping: [], errors: [{ line: 1, message: emptyMessage }] };
+    }
+    const headers = tableHeaders(table[0]);
+    return {
+      format,
+      headers,
+      sampleRows: table.slice(1, 4),
+      suggestedMapping: suggestedColumnMapping(headers),
+      errors: [],
+    };
+  }
+
+  function parseTable(rows, filename, columnMapping) {
+    const table = tableData(rows);
+    const format = tableFormat(filename);
+    const label = format === "csv" ? "CSV" : "Excel";
+    const transactions = [];
+    const errors = [];
+    const categories = [];
+    const accounts = [];
+    if (!table.length || !table[0].length) {
+      errors.push({ line: 1, message: format === "csv" ? "The CSV file is empty." : "The Excel worksheet is empty." });
+      return { transactions, categories, accounts, errors };
+    }
+    const headers = tableHeaders(table[0]);
+    const mapping = mappingIndexes(headers, columnMapping);
+    errors.push(...mapping.errors);
+    if (mapping.errors.length) return { transactions, categories, accounts, errors };
+    const indexes = mapping.indexes;
+    const missingHeaders = ["date", "amount"].filter((field) => indexes[field] < 0);
+    if (missingHeaders.length) {
+      errors.push({ line: 1, message: `Missing required ${label} columns: ${missingHeaders.join(", ")}.` });
+      return { transactions, categories, accounts, errors };
+    }
+    table.slice(1).forEach((values, index) => {
+      if (values.every((value) => value == null || !String(value).trim())) return;
+      const transaction = normalizeTransaction(values, indexes, index + 2, errors);
+      if (transaction) transactions.push(transaction);
+    });
+    return { transactions, categories, accounts, errors };
+  }
+
   function jsonRecords(parsed) {
     if (Array.isArray(parsed)) return { records: parsed, categories: [], accounts: [] };
     if (parsed && typeof parsed === "object" && Array.isArray(parsed.transactions)) {
@@ -160,9 +248,18 @@
 
   function inspectImport(text, filename) {
     const name = String(filename || "").toLowerCase();
+    const format = tableFormat(name);
+    if (Array.isArray(text)) return inspectTable(text, filename);
+    if (format === "xls" || format === "xlsx") {
+      try {
+        return inspectTable(text == null || text === "" ? [] : readExcelRows(text), filename);
+      } catch (error) {
+        return { format, headers: [], sampleRows: [], suggestedMapping: [], errors: [{ line: 1, message: `Could not read Excel file: ${error.message}` }] };
+      }
+    }
     const trimmed = String(text || "").trim();
     if (name && !name.endsWith(".csv") && !name.endsWith(".json")) {
-      return { format: "", headers: [], sampleRows: [], suggestedMapping: [], errors: [{ line: 1, message: `Unsupported file format: ${filename}. Choose a CSV or JSON file.` }] };
+      return { format: "", headers: [], sampleRows: [], suggestedMapping: [], errors: [{ line: 1, message: `Unsupported file format: ${filename}. Choose a CSV, JSON, or Excel file.` }] };
     }
     const looksJson = name.endsWith(".json") || trimmed.startsWith("[") || trimmed.startsWith("{");
     if (looksJson) {
@@ -213,7 +310,13 @@
   }
 
   function parseDate(value) {
-    const text = String(value || "").trim();
+    if (value instanceof Date) {
+      if (!Number.isFinite(value.getTime())) return null;
+      value = value.toISOString().slice(0, 10);
+    }
+    let text = String(value || "").trim();
+    const compactDate = /^(\d{4})(\d{2})(\d{2})$/.exec(text);
+    if (compactDate) text = `${compactDate[1]}-${compactDate[2]}-${compactDate[3]}`;
     let year;
     let month;
     let day;
@@ -279,7 +382,7 @@
     const description = String(rawDescription || "").trim();
     const amount = parseAmount(rawAmount);
     const problems = [];
-    if (!date) problems.push("Date must be a valid YYYY-MM-DD or DD/MM/YYYY date.");
+    if (!date) problems.push("Date must be a valid YYYY-MM-DD, YYYYMMDD, DD/MM/YYYY, or DD-MM-YYYY date.");
     if (amount === null) problems.push("Amount must be a valid number.");
     if (problems.length) {
       errors.push({ line, message: problems.join(" ") });
@@ -432,13 +535,22 @@
 
   function parseImport(text, filename, columnMapping) {
     const name = String(filename || "").toLowerCase();
+    const format = tableFormat(name);
+    if (Array.isArray(text)) return parseTable(text, filename, columnMapping);
+    if (format === "xls" || format === "xlsx") {
+      try {
+        return parseTable(text == null || text === "" ? [] : readExcelRows(text), filename, columnMapping);
+      } catch (error) {
+        return { transactions: [], categories: [], accounts: [], errors: [{ line: 1, message: `Could not read Excel file: ${error.message}` }] };
+      }
+    }
     const trimmed = String(text || "").trim();
     if (name && !name.endsWith(".csv") && !name.endsWith(".json")) {
       return {
         transactions: [],
         categories: [],
         accounts: [],
-        errors: [{ line: 1, message: `Unsupported file format: ${filename}. Choose a CSV or JSON file.` }],
+        errors: [{ line: 1, message: `Unsupported file format: ${filename}. Choose a CSV, JSON, or Excel file.` }],
       };
     }
     const looksJson = name.endsWith(".json") || trimmed.startsWith("[") || trimmed.startsWith("{");
@@ -769,5 +881,5 @@
     return rows;
   }
 
-  return { delimiterFor, parseDelimited, parseDate, parseAmount, inspectImport, parseImport, resolveCategory, applyCategoryRules, reapplyCategoryRules, transactionsToCsv, summarize, summarizeYear, yearlyMatrixRows, normalizeStartingBalances };
+  return { delimiterFor, parseDelimited, parseDate, parseAmount, readExcelRows, inspectImport, parseImport, resolveCategory, applyCategoryRules, reapplyCategoryRules, transactionsToCsv, summarize, summarizeYear, yearlyMatrixRows, normalizeStartingBalances };
 });

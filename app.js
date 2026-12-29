@@ -945,7 +945,7 @@ function renderTransactions() {
   $("#empty-import-button").hidden = state.transactions.length > 0;
   if (!state.transactions.length) {
     $("#empty-title").textContent = "Your overview starts with a file";
-    $("#empty-copy").textContent = "Choose a CSV or JSON transaction export to review and add it. Nothing is sent anywhere.";
+    $("#empty-copy").textContent = "Choose a CSV, JSON, or Excel transaction export to review and add it. Nothing is sent anywhere.";
   } else if (!matches.length) {
     $("#empty-title").textContent = "No matching transactions";
     $("#empty-copy").textContent = "Try adjusting your search or filters.";
@@ -1091,7 +1091,7 @@ function previewMappedImport() {
   const draft = state.importDraft;
   if (!draft) return;
   try {
-    const parsed = FinanceCore.parseImport(draft.text, draft.filename, draft.mapping);
+    const parsed = FinanceCore.parseImport(draft.data, draft.filename, draft.mapping);
     const result = {
       ...parsed,
       transactions: parsed.transactions.map((transaction) => {
@@ -1294,6 +1294,10 @@ function exportBackup() {
   };
   downloadFile("finoverzicht-backup.json", JSON.stringify(backup, null, 2), "application/json");
   showNotice("Downloaded a JSON backup with category hierarchy, bank accounts and yearly starting balances, ordered category rules, and transactions.");
+}
+
+function isExcelFile(filename) {
+  return /\.(xls|xlsx)$/i.test(filename);
 }
 
 async function readExistingFile(directory, filename) {
@@ -1502,19 +1506,19 @@ $("#file-input").addEventListener("change", async (event) => {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   try {
-    const text = await file.text();
-    const inspection = FinanceCore.inspectImport(text, file.name);
+    const data = isExcelFile(file.name) ? FinanceCore.readExcelRows(await file.arrayBuffer()) : await file.text();
+    const inspection = FinanceCore.inspectImport(data, file.name);
     if (inspection.headers.length) {
       state.importDraft = {
         filename: file.name,
-        text,
+        data,
         inspection,
         mapping: [...inspection.suggestedMapping],
       };
       showColumnMapping();
     } else {
       state.importDraft = null;
-      showImportReview(file.name, FinanceCore.parseImport(text, file.name));
+      showImportReview(file.name, FinanceCore.parseImport(data, file.name));
     }
   } catch (error) {
     state.importDraft = null;

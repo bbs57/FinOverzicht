@@ -26,6 +26,61 @@ test("parses quoted CSV fields and European decimal amounts", () => {
   ]);
 });
 
+test("imports Excel worksheet rows with automatic column mapping", () => {
+  const rows = [
+    ["Datum", "Omschrijving", "Bedrag", "Categorie"],
+    [new Date(Date.UTC(2026, 4, 1)), "Groceries", -25.5, "Food"],
+    ["02/05/2026", "Salary", "1.234,50", "Income"],
+  ];
+  const inspection = FinanceCore.inspectImport(rows, "statement.xls");
+  assert.equal(inspection.format, "xls");
+  assert.deepEqual(inspection.suggestedMapping, ["date", "description", "amount", "category"]);
+
+  const result = FinanceCore.parseImport(rows, "statement.xls");
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.transactions.map(({ date, description, amount }) => ({ date, description, amount })), [
+    { date: "2026-05-01", description: "Groceries", amount: -25.5 },
+    { date: "2026-05-02", description: "Salary", amount: 1234.5 },
+  ]);
+});
+
+test("maps custom Excel columns and retains worksheet row numbers", () => {
+  const rows = [
+    ["Booking", "Counterparty", "Value"],
+    ["2026-05-01", "Transfer", -25],
+    ["invalid", "Invalid", -4],
+  ];
+  const inspection = FinanceCore.inspectImport(rows, "bank.xlsx");
+  assert.equal(inspection.format, "xlsx");
+
+  const result = FinanceCore.parseImport(rows, "bank.xlsx", ["date", "description", "amount"]);
+  assert.equal(result.transactions.length, 1);
+  assert.equal(result.transactions[0].description, "Transfer");
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0].line, 3);
+});
+
+test("imports XLS and XLSX workbook bytes", () => {
+  const XLSX = require("../vendor/xlsx.full.min.js");
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
+    ["date", "description", "amount"],
+    [new Date(Date.UTC(2026, 4, 1)), "Groceries", -25.5],
+  ]), "Transactions");
+
+  for (const bookType of ["xls", "xlsx"]) {
+    const bytes = new Uint8Array(XLSX.write(workbook, { type: "buffer", bookType, cellDates: true }));
+    const inspection = FinanceCore.inspectImport(bytes.buffer, `statement.${bookType}`);
+    assert.equal(inspection.format, bookType, bookType);
+    assert.deepEqual(inspection.headers, ["date", "description", "amount"], bookType);
+    const result = FinanceCore.parseImport(bytes.buffer, `statement.${bookType}`);
+    assert.deepEqual(result.errors, [], bookType);
+    assert.equal(result.transactions.length, 1, bookType);
+    assert.equal(result.transactions[0].date, "2026-05-01", bookType);
+    assert.equal(result.transactions[0].amount, -25.5, bookType);
+  }
+});
+
 test("exports semicolon transaction CSV and round-trips delimited values", () => {
   const transaction = {
     date: "2026-05-01",
@@ -315,6 +370,21 @@ test("does not import malformed quoted CSV rows", () => {
   assert.equal(result.errors[0].line, 2);
 });
 
+test("imports YYYYMMDD dates and rejects invalid calendar dates", () => {
+  const result = FinanceCore.parseImport(
+    "date,description,amount\n20260102,Compact date,-9.75\n20260230,Invalid date,-4\n",
+    "statement.csv",
+  );
+  assert.equal(result.transactions.length, 1);
+  assert.equal(result.transactions[0].date, "2026-01-02");
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0].line, 3);
+  assert.match(result.errors[0].message, /YYYYMMDD/);
+  assert.equal(FinanceCore.parseDate("20240229"), "2024-02-29");
+  assert.equal(FinanceCore.parseDate("20260229"), null);
+  assert.equal(FinanceCore.parseDate("2026010"), null);
+});
+
 test("retains valid rows and reports malformed values with source line numbers", () => {
   const result = FinanceCore.parseImport(
     "date,description,amount\n2026-02-30,Invalid date,-4\n2026-02-28,Valid,-8.25\n",
@@ -347,7 +417,8 @@ test("parses JSON snapshots and reports unsupported formats", () => {
   );
   assert.deepEqual(snapshot.categories, ["Food"]);
   assert.equal(snapshot.transactions[0].amount, -9.75);
-  assert.match(FinanceCore.parseImport("", "statement.xlsx").errors[0].message, /Unsupported file format/);
+  assert.match(FinanceCore.parseImport("", "statement.txt").errors[0].message, /Unsupported file format/);
+  assert.match(FinanceCore.parseImport("", "statement.xlsx").errors[0].message, /Excel worksheet is empty/);
 });
 
 test("summarizes positive income, negative spending and category totals", () => {
