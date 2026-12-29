@@ -539,12 +539,52 @@
     return { income, spending, balance: income - spending, transferCount, spendingByCategory, spendingBySubcategory };
   }
 
-  function summarizeYear(transactions, year, categoryDefinitions) {
+  function normalizeAccountNumber(value) {
+    return String(value || "").replace(/\s+/g, "").toUpperCase();
+  }
+
+  function normalizeStartingBalances(value) {
+    const balances = {};
+    if (!value || typeof value !== "object" || Array.isArray(value)) return balances;
+    for (const [year, rawAmount] of Object.entries(value)) {
+      if (!/^\d{4}$/.test(year)) continue;
+      const amount = parseAmount(rawAmount);
+      if (Number.isFinite(amount)) balances[year] = amount;
+    }
+    return balances;
+  }
+
+  function startingBalanceFor(account, year) {
+    const value = account && account.startingBalances && account.startingBalances[String(year)];
+    const amount = parseAmount(value);
+    return Number.isFinite(amount) ? amount : 0;
+  }
+
+  function summarizeYear(transactions, year, categoryDefinitions, accounts) {
     const targetYear = Number(year);
     if (!Number.isInteger(targetYear)) throw new TypeError("Year must be an integer.");
     const makeMonthlyAmounts = () => Array(12).fill(0);
     const makeTotals = () => ({ monthly: makeMonthlyAmounts(), total: 0 });
     const categories = new Map();
+    const accountRows = [];
+    const accountRowsByNumber = new Map();
+    for (const account of Array.isArray(accounts) ? accounts : []) {
+      const number = String(account && (account.number || account.accountNumber) || "").trim();
+      if (!number) continue;
+      const key = normalizeAccountNumber(number);
+      if (accountRowsByNumber.has(key)) continue;
+      const startingBalance = startingBalanceFor(account, targetYear);
+      const row = {
+        number,
+        name: String(account.name || "").trim() || number,
+        startingBalance,
+        income: 0,
+        spending: 0,
+        balance: startingBalance,
+      };
+      accountRows.push(row);
+      accountRowsByNumber.set(key, row);
+    }
     const ensureCategory = (name) => {
       const label = String(name || "Uncategorized").trim() || "Uncategorized";
       const key = label.toLocaleLowerCase();
@@ -572,6 +612,8 @@
     }
 
     let transferCount = 0;
+    let income = 0;
+    let spending = 0;
     for (const transaction of Array.isArray(transactions) ? transactions : []) {
       const date = /^(\d{4})-(\d{2})-\d{2}$/.exec(String(transaction.date || ""));
       if (!date || Number(date[1]) !== targetYear) continue;
@@ -585,6 +627,13 @@
       if (!Number.isFinite(amount) || amount === 0) continue;
       const kind = amount > 0 ? "income" : "spending";
       const value = Math.abs(amount);
+      if (kind === "income") income += value;
+      else spending += value;
+      const accountRow = accountRowsByNumber.get(normalizeAccountNumber(transaction.accountNumber));
+      if (accountRow) {
+        accountRow[kind] += value;
+        accountRow.balance = accountRow.startingBalance + accountRow.income - accountRow.spending;
+      }
       const category = ensureCategory(transaction.category);
       category[kind].monthly[month] += value;
       category[kind].total += value;
@@ -601,11 +650,17 @@
       }
     }
 
+    const startingBalance = accountRows.reduce((total, account) => total + account.startingBalance, 0);
     const toRows = (totals) => ({ monthly: totals.monthly, total: totals.total });
     return {
       year: targetYear,
       months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
       transferCount,
+      startingBalance,
+      income,
+      spending,
+      balance: startingBalance + income - spending,
+      accounts: accountRows,
       categories: [...categories.values()]
         .sort((left, right) => left.name.localeCompare(right.name))
         .map((category) => ({
@@ -657,5 +712,5 @@
     return rows;
   }
 
-  return { delimiterFor, parseDelimited, parseDate, parseAmount, inspectImport, parseImport, resolveCategory, applyCategoryRules, reapplyCategoryRules, transactionsToCsv, summarize, summarizeYear, yearlyMatrixRows };
+  return { delimiterFor, parseDelimited, parseDate, parseAmount, inspectImport, parseImport, resolveCategory, applyCategoryRules, reapplyCategoryRules, transactionsToCsv, summarize, summarizeYear, yearlyMatrixRows, normalizeStartingBalances };
 });

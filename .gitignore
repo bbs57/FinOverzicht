@@ -13,3 +13,4 @@ FinOverzicht/
 .env.*
 .DS_Store
 Thumbs.db
+.vscode/extensions.json

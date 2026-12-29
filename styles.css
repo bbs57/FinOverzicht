@@ -208,6 +208,23 @@ tbody tr:last-child td { border-bottom: 0; }
 .yearly-total-card strong { color: var(--green-dark); font-size: 17px; font-variant-numeric: tabular-nums; }
 .yearly-total-spending strong { color: #a64d45; }
 #yearly-transfer-note { align-self: center; margin: 0 0 0 auto; font-size: 10px; }
+.yearly-total-balance strong { color: var(--green-dark); }
+.yearly-total-balance strong.negative { color: var(--red); }
+.yearly-balances-panel { margin-bottom: 15px; }
+.yearly-balances-help { margin: 7px 0 12px; font-size: 10px; }
+.yearly-balance-rows { display: grid; gap: 8px; }
+.yearly-balance-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(130px, 190px) minmax(140px, 1fr); align-items: center; gap: 12px; padding: 9px 10px; border: 1px solid #e5ebe6; border-radius: 8px; background: #fbfcfb; }
+.yearly-balance-account { display: grid; min-width: 0; gap: 2px; }
+.yearly-balance-account strong, .yearly-balance-account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yearly-balance-account strong { font-size: 11px; }
+.yearly-balance-account span { color: var(--muted); font-size: 9px; }
+.yearly-balance-input { width: 100%; height: 35px; padding: 0 9px; border: 1px solid #e1e6e1; border-radius: 7px; color: var(--ink); background: #fff; font: inherit; font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+.yearly-balance-input:focus { border-color: #77a98d; outline: 0; box-shadow: 0 0 0 3px rgba(37, 124, 83, 0.1); }
+.yearly-balance-result { display: grid; gap: 2px; text-align: right; }
+.yearly-balance-result span { color: var(--muted); font-size: 9px; }
+.yearly-balance-result strong { color: var(--green-dark); font-size: 13px; font-variant-numeric: tabular-nums; }
+.yearly-balance-result strong.negative { color: var(--red); }
+.yearly-balances-form .review-actions { margin-top: 12px; }
 .yearly-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; gap: 15px; }
 .yearly-matrix-panel, .yearly-chart-panel { min-width: 0; }
 .yearly-matrix-help { margin: 7px 0 10px; font-size: 10px; }
@@ -299,6 +316,8 @@ tbody tr:last-child td { border-bottom: 0; }
   .yearly-view { padding-top: 24px; }
   .yearly-page-heading { align-items: flex-start; flex-direction: column; }
   .year-select-label { width: 100%; }
+  .yearly-balance-row { grid-template-columns: 1fr; gap: 7px; }
+  .yearly-balance-result { text-align: left; }
   .yearly-totals { flex-wrap: wrap; }
   .yearly-total-card { flex: 1; min-width: 120px; }
   #yearly-transfer-note { flex-basis: 100%; margin-left: 0; }

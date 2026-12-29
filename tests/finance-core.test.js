@@ -458,3 +458,50 @@ test("yearly matrix excludes transfer-only activity without changing totals or t
   assert.equal(summary.categories.reduce((total, category) => total + category.spending.total, 0), 0);
   assert.equal(summary.transferCount, 2);
 });
+
+test("normalizes yearly starting balances in account metadata", () => {
+  assert.deepEqual(FinanceCore.normalizeStartingBalances({
+    2026: "1.234,50",
+    2027: "-250",
+    2028: "not-money",
+    20: "10",
+  }), {
+    2026: 1234.5,
+    2027: -250,
+  });
+});
+
+test("includes yearly account starting balances in overall and per-account balances", () => {
+  const summary = FinanceCore.summarizeYear([
+    { date: "2026-01-15", amount: 100, category: "Income", accountNumber: "nl 00a" },
+    { date: "2026-02-01", amount: -30, category: "Food", accountNumber: "NL00A" },
+    { date: "2026-02-02", amount: -20, category: "Food", accountNumber: "NL00B" },
+    { date: "2026-03-01", amount: -50, category: "Food", accountNumber: "NL00A", transfer: true },
+    { date: "2025-12-31", amount: -999, category: "Food", accountNumber: "NL00A" },
+  ], 2026, [], [
+    { number: "NL00A", name: "Everyday", startingBalances: { 2026: 1000 } },
+    { number: "NL00B", name: "Savings", startingBalances: { 2026: "200,50" } },
+  ]);
+
+  assert.equal(summary.startingBalance, 1200.5);
+  assert.equal(summary.income, 100);
+  assert.equal(summary.spending, 50);
+  assert.equal(summary.balance, 1250.5);
+  assert.equal(summary.transferCount, 1);
+  const everyday = summary.accounts.find((account) => account.number === "NL00A");
+  assert.equal(everyday.startingBalance, 1000);
+  assert.equal(everyday.income, 100);
+  assert.equal(everyday.spending, 30);
+  assert.equal(everyday.balance, 1070);
+  const savings = summary.accounts.find((account) => account.number === "NL00B");
+  assert.equal(savings.balance, 180.5);
+});
+
+test("retains starting balances for a year without transactions", () => {
+  const summary = FinanceCore.summarizeYear([], 2026, [], [
+    { number: "NL00A", name: "Everyday", startingBalances: { 2026: 500 } },
+  ]);
+  assert.equal(summary.startingBalance, 500);
+  assert.equal(summary.balance, 500);
+  assert.equal(summary.accounts[0].balance, 500);
+});

@@ -141,12 +141,16 @@ function mergeAccount(value) {
   const number = String(value.number || value.accountNumber || "").trim();
   if (!number) return null;
   const name = String(value.name || "").trim() || `Account ${maskedAccountNumber(number)}`;
+  const startingBalances = FinanceCore.normalizeStartingBalances(value.startingBalances);
+  const hasStartingBalances = Object.keys(startingBalances).length > 0;
   const existing = accountFor(number);
   if (existing) {
     if (value.name) existing.name = name;
+    if (hasStartingBalances) existing.startingBalances = { ...(existing.startingBalances || {}), ...startingBalances };
     return existing;
   }
   const account = { number, name };
+  if (hasStartingBalances) account.startingBalances = startingBalances;
   state.accounts.push(account);
   return account;
 }
@@ -208,11 +212,16 @@ function renderSummary() {
 }
 
 function yearlyYears() {
-  return [...new Set(state.transactions
+  const years = new Set(state.transactions
     .map((transaction) => /^(\d{4})-\d{2}-\d{2}$/.exec(String(transaction.date || "")))
     .filter(Boolean)
-    .map((match) => Number(match[1])))]
-    .sort((left, right) => right - left);
+    .map((match) => Number(match[1])));
+  for (const account of state.accounts) {
+    for (const year of Object.keys(account.startingBalances || {})) {
+      if (/^\d{4}$/.test(year)) years.add(Number(year));
+    }
+  }
+  return [...years].sort((left, right) => right - left);
 }
 
 function renderYearlyOverview() {
@@ -224,16 +233,20 @@ function renderYearlyOverview() {
   for (const year of years.length ? years : [fallbackYear]) yearSelect.add(new Option(String(year), String(year)));
   yearSelect.value = String(state.yearlyYear);
 
-  const summary = FinanceCore.summarizeYear(state.transactions, state.yearlyYear, state.categories);
+  const summary = FinanceCore.summarizeYear(state.transactions, state.yearlyYear, state.categories, state.accounts);
   const spending = summary.categories.filter((category) => category.spending.total > 0);
   if (!spending.some((category) => category.name === state.yearlyDrillCategory)) state.yearlyDrillCategory = "";
   const drillCategory = state.yearlyDrillCategory
     ? spending.find((category) => category.name === state.yearlyDrillCategory)
     : null;
 
-  $("#yearly-income-total").textContent = formatAmount(summary.categories.reduce((total, category) => total + category.income.total, 0));
-  $("#yearly-spending-total").textContent = formatAmount(summary.categories.reduce((total, category) => total + category.spending.total, 0));
+  $("#yearly-income-total").textContent = formatAmount(summary.income);
+  $("#yearly-spending-total").textContent = formatAmount(summary.spending);
   $("#yearly-transfer-note").textContent = `${summary.transferCount} internal transfer ${summary.transferCount === 1 ? "record" : "records"} excluded`;
+  $("#yearly-starting-total").textContent = formatAmount(summary.startingBalance);
+  $("#yearly-balance-total").textContent = formatAmount(summary.balance);
+  $("#yearly-balance-total").classList.toggle("negative", summary.balance < 0);
+  renderYearlyBalances(summary);
 
   const body = $("#yearly-matrix-rows");
   body.replaceChildren();
@@ -269,6 +282,48 @@ function renderYearlyOverview() {
   $("#yearly-empty-note").hidden = state.transactions.some((transaction) =>
     !transaction.transfer && String(transaction.date || "").startsWith(`${state.yearlyYear}-`));
   renderYearlyPie(summary, drillCategory);
+}
+
+function renderYearlyBalances(summary) {
+  $("#yearly-balance-year").textContent = String(state.yearlyYear);
+  const rows = $("#yearly-balance-rows");
+  rows.replaceChildren();
+  const accounts = Array.isArray(summary.accounts) ? summary.accounts : [];
+  $("#yearly-balances-empty").hidden = accounts.length > 0;
+  $("#save-yearly-balances").disabled = accounts.length === 0;
+  for (const account of accounts) {
+    const row = document.createElement("div");
+    row.className = "yearly-balance-row";
+    const identity = document.createElement("div");
+    identity.className = "yearly-balance-account";
+    const name = document.createElement("strong");
+    name.textContent = account.name;
+    const number = document.createElement("span");
+    number.textContent = maskedAccountNumber(account.number);
+    identity.append(name, number);
+
+    const label = document.createElement("label");
+    label.className = "yearly-balance-input-label";
+    const input = document.createElement("input");
+    input.className = "yearly-balance-input";
+    input.type = "text";
+    input.inputMode = "decimal";
+    input.value = String(account.startingBalance);
+    input.dataset.accountNumber = account.number;
+    input.setAttribute("aria-label", `Starting balance for ${account.name} in ${state.yearlyYear}`);
+    label.append(input);
+
+    const result = document.createElement("div");
+    result.className = "yearly-balance-result";
+    const resultLabel = document.createElement("span");
+    resultLabel.textContent = "Calculated balance";
+    const resultValue = document.createElement("strong");
+    resultValue.textContent = formatAmount(account.balance);
+    resultValue.classList.toggle("negative", account.balance < 0);
+    result.append(resultLabel, resultValue);
+    row.append(identity, label, result);
+    rows.append(row);
+  }
 }
 
 function piePath(cx, cy, radius, startAngle, endAngle) {
@@ -1034,7 +1089,7 @@ function exportBackup() {
     })),
   };
   downloadFile("finoverzicht-backup.json", JSON.stringify(backup, null, 2), "application/json");
-  showNotice("Downloaded a JSON backup with category hierarchy, bank accounts, ordered category rules, and transactions.");
+  showNotice("Downloaded a JSON backup with category hierarchy, bank accounts and yearly starting balances, ordered category rules, and transactions.");
 }
 
 async function readExistingFile(directory, filename) {
@@ -1070,7 +1125,12 @@ function accountsFromFile(text) {
   if (!Array.isArray(values) || values.some((account) => !account || typeof account.number !== "string" || !account.number.trim())) {
     throw new Error("accounts.json must contain account numbers and friendly names.");
   }
-  return values.map((account) => ({ number: account.number.trim(), name: String(account.name || "").trim() }));
+  return values.map((account) => {
+    const normalized = { number: account.number.trim(), name: String(account.name || "").trim() };
+    const startingBalances = FinanceCore.normalizeStartingBalances(account.startingBalances);
+    if (Object.keys(startingBalances).length) normalized.startingBalances = startingBalances;
+    return normalized;
+  });
 }
 
 function normalizeCategoryRules(values, categories) {
@@ -1317,6 +1377,31 @@ $("#apply-category-rules").addEventListener("click", () => {
       ? `Applied category rules to ${result.appliedCount} Uncategorized ${result.appliedCount === 1 ? "transaction" : "transactions"}. Save to your data folder or download a backup to keep this change.`
       : "No Uncategorized transactions matched the current rules.",
   );
+});
+$("#yearly-balances-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const year = String(state.yearlyYear);
+  const updates = [];
+  for (const input of document.querySelectorAll("#yearly-balance-rows input[data-account-number]")) {
+    const account = accountFor(input.dataset.accountNumber);
+    if (!account) continue;
+    const raw = input.value.trim();
+    const amount = raw ? FinanceCore.parseAmount(raw) : 0;
+    if (raw && !Number.isFinite(amount)) {
+      showNotice(`Enter a valid starting balance for ${account.name}.`, true);
+      input.focus();
+      return;
+    }
+    updates.push({ account, raw, amount });
+  }
+  for (const { account, raw, amount } of updates) {
+    if (!account.startingBalances) account.startingBalances = {};
+    if (raw) account.startingBalances[year] = amount;
+    else delete account.startingBalances[year];
+    if (!Object.keys(account.startingBalances).length) delete account.startingBalances;
+  }
+  renderAll();
+  showNotice(`Saved starting balances for ${year}. Save to your data folder or download a backup to keep this change.`);
 });
 $("#yearly-year").addEventListener("change", () => {
   state.yearlyYear = Number($("#yearly-year").value);

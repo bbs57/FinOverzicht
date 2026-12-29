@@ -282,9 +282,34 @@
               <span>Spending</span>
               <strong id="yearly-spending-total">0.00</strong>
             </article>
+            <article class="yearly-total-card yearly-total-starting">
+              <span>Starting balance</span>
+              <strong id="yearly-starting-total">0.00</strong>
+            </article>
+            <article class="yearly-total-card yearly-total-balance">
+              <span>Net balance</span>
+              <strong id="yearly-balance-total">0.00</strong>
+            </article>
             <p id="yearly-transfer-note" class="muted"></p>
           </div>
           <p id="yearly-view-status" class="sr-only" role="status" aria-live="polite"></p>
+          <section class="panel yearly-balances-panel" aria-labelledby="yearly-balances-title">
+            <div class="panel-heading compact-heading">
+              <div>
+                <p class="eyebrow">OWN BANK ACCOUNTS</p>
+                <h2 id="yearly-balances-title">Starting balances</h2>
+              </div>
+            </div>
+            <p class="muted yearly-balances-help">Enter each own account's opening amount for <strong id="yearly-balance-year"></strong>. Starting balances are included in the net balance; internal transfers remain excluded.</p>
+            <form id="yearly-balances-form" class="yearly-balances-form">
+              <div id="yearly-balance-rows" class="yearly-balance-rows"></div>
+              <p id="yearly-balances-empty" class="muted" hidden>Add a bank account in the overview to enter a starting balance.</p>
+              <div class="review-actions">
+                <span class="muted">Save to your data folder or download a backup to keep changes.</span>
+                <button id="save-yearly-balances" class="button button-secondary" type="submit">Save starting balances</button>
+              </div>
+            </form>
+          </section>
           <div class="yearly-grid">
             <section class="panel yearly-matrix-panel" aria-labelledby="yearly-matrix-title">
               <div class="panel-heading compact-heading">
