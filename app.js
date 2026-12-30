@@ -920,7 +920,12 @@ function visibleTransactions() {
   const to = $("#date-to").value;
   return state.transactions
     .filter((transaction) => {
-      const searchable = `${transaction.description} ${categoryDisplay(transaction)} ${accountDisplay(transaction.accountNumber)} ${transferToDisplay(transaction)}`.toLocaleLowerCase();
+      const searchable = [
+        transaction.description,
+        transaction.destinationAccountName || "",
+        String(transaction.amount),
+        formatAmount(transaction.amount),
+      ].join(" ").toLocaleLowerCase();
       if (search && !searchable.includes(search)) return false;
       if (categoryFilter && transaction.category !== categoryFilter.category) return false;
       if (categoryFilter && categoryFilter.subcategory && transaction.subcategory !== categoryFilter.subcategory) return false;
