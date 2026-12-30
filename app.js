@@ -1601,7 +1601,7 @@ $("#edit-form").addEventListener("submit", (event) => {
     transaction.destinationAccountName = destinationAccountName;
     transaction.transfer = transfer;
     ensureAccount(transaction.accountNumber);
-    if (destinationAccountNumber) ensureAccount(destinationAccountNumber);
+    if (destinationAccountNumber && transfer) ensureAccount(destinationAccountNumber);
     showNotice("Updated transaction. Save to your folder or download a backup to keep this change.");
   }
   closeEditor();
