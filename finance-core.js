@@ -847,10 +847,12 @@
     };
   }
 
-  function yearlyMatrixRows(categories) {
+  function yearlyMatrixRows(categories, expandedCategories = []) {
     const rows = [];
+    const expandedCategoryNames = expandedCategories instanceof Set ? expandedCategories : new Set(expandedCategories);
     for (const category of Array.isArray(categories) ? categories : []) {
       const categoryRows = [];
+      const subcategoryRows = [];
       if (category.income.total > 0) {
         categoryRows.push({ label: "Income", measure: "Income", totals: category.income, rowClass: "year-category-row" });
       }
@@ -860,26 +862,37 @@
       if (categoryRows.length) {
         categoryRows[0].categoryName = category.name;
         categoryRows[0].categoryRowSpan = categoryRows.length;
-        rows.push(...categoryRows);
       }
       for (const subcategory of category.subcategories) {
-        const subcategoryRows = [];
+        const subcategoryMeasureRows = [];
         if (subcategory.income.total > 0) {
-          subcategoryRows.push({ label: "Income", measure: "Income", totals: subcategory.income, rowClass: "year-subcategory-row" });
+          subcategoryMeasureRows.push({ label: "Income", measure: "Income", totals: subcategory.income, rowClass: "year-subcategory-row" });
         }
         if (subcategory.spending.total > 0) {
-          subcategoryRows.push({ label: "Spending", measure: "Spending", totals: subcategory.spending, rowClass: "year-subcategory-row" });
+          subcategoryMeasureRows.push({ label: "Spending", measure: "Spending", totals: subcategory.spending, rowClass: "year-subcategory-row" });
         }
-        if (subcategoryRows.length) {
-          subcategoryRows[0].categoryName = `${category.name} · ${subcategory.name}`;
-          subcategoryRows[0].categoryRowSpan = subcategoryRows.length;
-          subcategoryRows[0].isSubcategory = true;
-          rows.push(...subcategoryRows);
+        if (subcategoryMeasureRows.length) {
+          subcategoryMeasureRows[0].categoryName = `${category.name} · ${subcategory.name}`;
+          subcategoryMeasureRows[0].categoryRowSpan = subcategoryMeasureRows.length;
+          subcategoryMeasureRows[0].isSubcategory = true;
+          subcategoryRows.push(...subcategoryMeasureRows);
         }
       }
+      if (categoryRows.length) {
+        categoryRows[0].hasSubcategories = subcategoryRows.length > 0;
+        rows.push(...categoryRows);
+      }
+      if (expandedCategoryNames.has(category.name)) rows.push(...subcategoryRows);
     }
     return rows;
   }
 
-  return { delimiterFor, parseDelimited, parseDate, parseAmount, readExcelRows, inspectImport, parseImport, resolveCategory, applyCategoryRules, reapplyCategoryRules, transactionsToCsv, summarize, summarizeYear, yearlyMatrixRows, normalizeStartingBalances };
+  function percentageOfTotal(value, total) {
+    const amount = Number(value);
+    const totalAmount = Number(total);
+    if (!Number.isFinite(amount) || !Number.isFinite(totalAmount) || totalAmount <= 0) return 0;
+    return (amount / totalAmount) * 100;
+  }
+
+  return { delimiterFor, parseDelimited, parseDate, parseAmount, readExcelRows, inspectImport, parseImport, resolveCategory, applyCategoryRules, reapplyCategoryRules, transactionsToCsv, summarize, summarizeYear, yearlyMatrixRows, percentageOfTotal, normalizeStartingBalances };
 });

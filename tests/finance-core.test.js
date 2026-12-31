@@ -487,7 +487,7 @@ test("yearly matrix rows omit categories and subcategories without activity", ()
     { name: "Active", subcategories: ["Used", "Unused child"] },
     { name: "Transfer only", subcategories: ["Moved"] },
   ]);
-  const rows = FinanceCore.yearlyMatrixRows(summary.categories);
+  const rows = FinanceCore.yearlyMatrixRows(summary.categories, ["Active"]);
   assert.deepEqual(rows.map((row) => [row.categoryName || "", row.label]), [
     ["Active", "Spending"],
     ["Active · Used", "Spending"],
@@ -501,7 +501,7 @@ test("yearly matrix rows show only active income and spending measures", () => {
     { date: "2025-01-02", amount: 25, category: "Mixed", subcategory: "Income only" },
     { date: "2025-02-02", amount: -12, category: "Mixed", subcategory: "Spending only" },
   ], 2025, []);
-  const rows = FinanceCore.yearlyMatrixRows(summary.categories);
+  const rows = FinanceCore.yearlyMatrixRows(summary.categories, ["Mixed"]);
   assert.deepEqual(rows.map((row) => [row.categoryName || "", row.label]), [
     ["Mixed", "Income"],
     ["", "Spending"],
@@ -513,6 +513,28 @@ test("yearly matrix rows show only active income and spending measures", () => {
   assert.equal(rows[3].categoryRowSpan, 1);
   assert.equal(summary.categories[0].income.total, 25);
   assert.equal(summary.categories[0].spending.total, 12);
+});
+
+test("yearly matrix subcategories are collapsed by default and expand per category", () => {
+  const summary = FinanceCore.summarizeYear([
+    { date: "2025-01-02", amount: -8, category: "Food", subcategory: "Groceries" },
+    { date: "2025-02-02", amount: -12, category: "Travel", subcategory: "Trains" },
+  ], 2025, [
+    { name: "Food", subcategories: ["Groceries"] },
+    { name: "Travel", subcategories: ["Trains"] },
+  ]);
+  const collapsedRows = FinanceCore.yearlyMatrixRows(summary.categories);
+  assert.deepEqual(collapsedRows.map((row) => row.categoryName || ""), ["Food", "Travel"]);
+  assert.equal(collapsedRows[0].hasSubcategories, true);
+
+  const expandedRows = FinanceCore.yearlyMatrixRows(summary.categories, new Set(["Food"]));
+  assert.deepEqual(expandedRows.map((row) => row.categoryName || ""), ["Food", "Food · Groceries", "Travel"]);
+});
+
+test("yearly pie tooltip percentages use the selected chart total", () => {
+  assert.equal(FinanceCore.percentageOfTotal(25, 100), 25);
+  assert.equal(FinanceCore.percentageOfTotal(1, 3).toFixed(1), "33.3");
+  assert.equal(FinanceCore.percentageOfTotal(25, 0), 0);
 });
 
 test("yearly matrix excludes transfer-only activity without changing totals or transfer counts", () => {

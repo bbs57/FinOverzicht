@@ -13,6 +13,7 @@ const state = {
   directoryHandle: null,
   yearlyYear: null,
   yearlyDrillCategory: "",
+  yearlyExpandedCategories: new Set(),
   editingCategory: null,
   editingSubcategory: null,
   editingParent: null,
@@ -228,6 +229,14 @@ function yearlyYears() {
   return [...years].sort((left, right) => right - left);
 }
 
+function showYearlyChartTooltip(tooltip, text, x, y) {
+  tooltip.textContent = text;
+  tooltip.hidden = false;
+  const bounds = tooltip.getBoundingClientRect();
+  tooltip.style.left = `${Math.max(8, Math.min(x + 12, window.innerWidth - bounds.width - 8))}px`;
+  tooltip.style.top = `${Math.max(8, Math.min(y + 12, window.innerHeight - bounds.height - 8))}px`;
+}
+
 function renderYearlyOverview() {
   const years = yearlyYears();
   const fallbackYear = years[0] || new Date().getFullYear();
@@ -254,7 +263,7 @@ function renderYearlyOverview() {
 
   const body = $("#yearly-matrix-rows");
   body.replaceChildren();
-  for (const matrixRow of FinanceCore.yearlyMatrixRows(summary.categories)) {
+  for (const matrixRow of FinanceCore.yearlyMatrixRows(summary.categories, state.yearlyExpandedCategories)) {
     const row = document.createElement("tr");
     row.className = matrixRow.rowClass;
     if (matrixRow.categoryName && !matrixRow.isSubcategory) row.classList.add("year-category-start");
@@ -262,9 +271,43 @@ function renderYearlyOverview() {
       const categoryCell = document.createElement("th");
       categoryCell.scope = "row";
       categoryCell.rowSpan = matrixRow.categoryRowSpan;
-      categoryCell.textContent = matrixRow.categoryName;
-      if (matrixRow.isSubcategory) categoryCell.classList.add("year-subcategory-label");
-      else categoryCell.classList.add("year-category-label");
+      if (matrixRow.isSubcategory) {
+        categoryCell.textContent = matrixRow.categoryName;
+        categoryCell.classList.add("year-subcategory-label");
+      } else {
+        categoryCell.classList.add("year-category-label");
+        if (matrixRow.hasSubcategories) {
+          const expanded = state.yearlyExpandedCategories.has(matrixRow.categoryName);
+          const toggle = document.createElement("button");
+          toggle.type = "button";
+          toggle.className = "year-category-toggle";
+          toggle.dataset.categoryName = matrixRow.categoryName;
+          toggle.setAttribute("aria-expanded", String(expanded));
+          toggle.setAttribute("aria-label", `${expanded ? "Collapse" : "Expand"} ${matrixRow.categoryName} subcategories`);
+          const indicator = document.createElement("span");
+          indicator.className = "year-category-toggle-indicator";
+          indicator.setAttribute("aria-hidden", "true");
+          indicator.textContent = expanded ? "▾" : "▸";
+          const label = document.createElement("span");
+          label.textContent = matrixRow.categoryName;
+          toggle.append(indicator, label);
+          toggle.addEventListener("click", () => {
+            if (state.yearlyExpandedCategories.has(matrixRow.categoryName)) {
+              state.yearlyExpandedCategories.delete(matrixRow.categoryName);
+            } else {
+              state.yearlyExpandedCategories.add(matrixRow.categoryName);
+            }
+            renderYearlyOverview();
+            const replacement = [...body.querySelectorAll(".year-category-toggle")]
+              .find((button) => button.dataset.categoryName === matrixRow.categoryName);
+            replacement?.focus();
+            $("#yearly-view-status").textContent = `${expanded ? "Collapsed" : "Expanded"} ${matrixRow.categoryName} subcategories for ${state.yearlyYear}.`;
+          });
+          categoryCell.append(toggle);
+        } else {
+          categoryCell.textContent = matrixRow.categoryName;
+        }
+      }
       row.append(categoryCell);
     }
     const measureCell = document.createElement("td");
@@ -388,7 +431,6 @@ function renderYearlyPie(summary, drillCategory) {
   }
 
   empty.hidden = true;
-  title.textContent = chartTitle;
   description.textContent = `Spending total ${formatAmount(total)}. Use a slice or its legend button to explore.`;
   svg.append(title, description);
   const colors = ["#1b7658", "#5c9b78", "#84b89a", "#b47527", "#cf9652", "#71849b", "#9aa9b9", "#8a719f", "#bd8290", "#64756c"];
@@ -397,11 +439,8 @@ function renderYearlyPie(summary, drillCategory) {
   const cy = 100;
   const radius = 92;
   const showTooltip = (entry, x, y) => {
-    tooltip.textContent = entry.name;
-    tooltip.hidden = false;
-    const bounds = tooltip.getBoundingClientRect();
-    tooltip.style.left = `${Math.max(8, Math.min(x + 12, window.innerWidth - bounds.width - 8))}px`;
-    tooltip.style.top = `${Math.max(8, Math.min(y + 12, window.innerHeight - bounds.height - 8))}px`;
+    const percentage = FinanceCore.percentageOfTotal(entry.amount, total).toFixed(1);
+    showYearlyChartTooltip(tooltip, `${entry.name}: ${formatAmount(entry.amount)} · ${percentage}%`, x, y);
   };
   const activateEntry = (entry) => {
     if (!drillCategory) {
@@ -430,7 +469,8 @@ function renderYearlyPie(summary, drillCategory) {
     slice.setAttribute("stroke-width", "2");
     slice.setAttribute("role", "button");
     slice.setAttribute("tabindex", "0");
-    slice.setAttribute("aria-label", `${entry.name}: ${formatAmount(entry.amount)}${drillCategory ? "" : ". View subcategories"}`);
+    const percentage = FinanceCore.percentageOfTotal(entry.amount, total).toFixed(1);
+    slice.setAttribute("aria-label", `${entry.name}: ${formatAmount(entry.amount)}, ${percentage}%${drillCategory ? "" : ". View subcategories"}`);
     slice.setAttribute("aria-describedby", tooltip.id);
     slice.addEventListener("pointerenter", (event) => showTooltip(entry, event.clientX, event.clientY));
     slice.addEventListener("pointermove", (event) => showTooltip(entry, event.clientX, event.clientY));
@@ -474,6 +514,7 @@ function renderYearlyMonthlyBar(summary, drillCategory) {
   const svg = $("#yearly-monthly-bar-chart");
   const subtitle = $("#yearly-monthly-bar-subtitle");
   const empty = $("#yearly-monthly-bar-empty");
+  const tooltip = $("#yearly-chart-tooltip");
   svg.replaceChildren();
 
   const months = summary.months;
@@ -512,10 +553,10 @@ function renderYearlyMonthlyBar(summary, drillCategory) {
   const chartW = W - padLeft - padRight;
   const chartH = H - padTop - padBottom;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("role", "group");
 
   const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
   title.id = "yearly-monthly-bar-svg-title";
-  title.textContent = `Monthly income and spending${drillCategory ? ` for ${drillCategory.name}` : ""}`;
   const desc = document.createElementNS("http://www.w3.org/2000/svg", "desc");
   desc.id = "yearly-monthly-bar-svg-desc";
   desc.textContent = "Grouped bar chart showing income and spending for each month of the year.";
@@ -525,6 +566,21 @@ function renderYearlyMonthlyBar(summary, drillCategory) {
   const groupW = chartW / 12;
   const barW = Math.min(14, groupW / 3);
   const barGap = 2;
+  const addBarTooltip = (rect, label, amount) => {
+    const text = `${label}: ${formatAmount(amount)}`;
+    rect.setAttribute("tabindex", "0");
+    rect.setAttribute("aria-label", text);
+    rect.setAttribute("aria-describedby", tooltip.id);
+    const show = (event) => showYearlyChartTooltip(tooltip, text, event.clientX, event.clientY);
+    rect.addEventListener("pointerenter", show);
+    rect.addEventListener("pointermove", show);
+    rect.addEventListener("pointerleave", () => { tooltip.hidden = true; });
+    rect.addEventListener("focus", () => {
+      const bounds = rect.getBoundingClientRect();
+      showYearlyChartTooltip(tooltip, text, bounds.left + bounds.width / 2, bounds.top);
+    });
+    rect.addEventListener("blur", () => { tooltip.hidden = true; });
+  };
 
   // Y-axis grid lines and labels
   const gridColor = "#e5e9e4";
@@ -570,9 +626,7 @@ function renderYearlyMonthlyBar(summary, drillCategory) {
       rect.setAttribute("height", String(incomeH));
       rect.setAttribute("fill", "#1b7658");
       rect.setAttribute("rx", "2");
-      const t = document.createElementNS("http://www.w3.org/2000/svg", "title");
-      t.textContent = `${months[m]} income: ${formatAmount(incomeVal)}`;
-      rect.append(t);
+      addBarTooltip(rect, `${months[m]} income`, incomeVal);
       svg.append(rect);
     }
 
@@ -585,9 +639,7 @@ function renderYearlyMonthlyBar(summary, drillCategory) {
       rect.setAttribute("height", String(spendingH));
       rect.setAttribute("fill", "#a64d45");
       rect.setAttribute("rx", "2");
-      const t = document.createElementNS("http://www.w3.org/2000/svg", "title");
-      t.textContent = `${months[m]} spending: ${formatAmount(spendingVal)}`;
-      rect.append(t);
+      addBarTooltip(rect, `${months[m]} spending`, spendingVal);
       svg.append(rect);
     }
 

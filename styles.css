@@ -269,6 +269,10 @@ tbody tr:last-child td { border-bottom: 0; }
 .yearly-matrix .year-total-cell { font-weight: 750; }
 .yearly-matrix .year-category-start:not(:first-child) { border-top: 2px solid #e8ede8; }
 .year-subcategory-label { padding-left: 19px !important; color: #6d7c73 !important; font-weight: 550 !important; }
+.year-category-toggle { display: inline-flex; max-width: 100%; align-items: center; gap: 5px; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; font-weight: inherit; text-align: left; }
+.year-category-toggle:focus-visible { border-radius: 3px; outline: 2px solid #77a98d; outline-offset: 2px; }
+.year-category-toggle > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.year-category-toggle-indicator { flex: 0 0 9px; color: var(--green-dark); }
 .yearly-chart-heading { align-items: center; }
 .yearly-chart-heading h2 { font-size: 16px; }
 .yearly-chart-heading .button { min-height: 30px; padding: 0 9px; font-size: 10px; }
