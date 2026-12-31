@@ -894,5 +894,21 @@
     return (amount / totalAmount) * 100;
   }
 
-  return { delimiterFor, parseDelimited, parseDate, parseAmount, readExcelRows, inspectImport, parseImport, resolveCategory, applyCategoryRules, reapplyCategoryRules, transactionsToCsv, summarize, summarizeYear, yearlyMatrixRows, percentageOfTotal, normalizeStartingBalances };
+  function averageMonthlyAmount(monthlyAmounts) {
+    if (!Array.isArray(monthlyAmounts) || !monthlyAmounts.length) return 0;
+    return monthlyAmounts.reduce((total, amount) => total + (Number.isFinite(Number(amount)) ? Number(amount) : 0), 0) / monthlyAmounts.length;
+  }
+
+  function sortChartEntries(entries, sortBy = "name") {
+    const sorted = Array.isArray(entries) ? [...entries] : [];
+    return sorted.sort((left, right) => {
+      if (sortBy === "amount") {
+        const amountDifference = Number(right.amount || 0) - Number(left.amount || 0);
+        if (amountDifference) return amountDifference;
+      }
+      return String(left.name || "").localeCompare(String(right.name || ""));
+    });
+  }
+
+  return { delimiterFor, parseDelimited, parseDate, readExcelRows, inspectImport, parseImport, resolveCategory, applyCategoryRules, reapplyCategoryRules, transactionsToCsv, summarize, summarizeYear, yearlyMatrixRows, percentageOfTotal, averageMonthlyAmount, sortChartEntries, normalizeStartingBalances };
 });

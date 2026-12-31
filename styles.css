@@ -226,6 +226,9 @@ tbody tr:last-child td { border-bottom: 0; }
 .yearly-bar-swatch { width: 10px; height: 10px; border-radius: 2px; }
 .yearly-bar-swatch-income { background: var(--green); }
 .yearly-bar-swatch-spending { background: #a64d45; }
+.yearly-bar-average-swatch { width: 13px; border-top: 2px dashed currentColor; }
+.yearly-bar-average-swatch-income { color: var(--green); }
+.yearly-bar-average-swatch-spending { color: #a64d45; }
 .yearly-monthly-bar-empty { margin: 20px 0; padding: 18px 10px; border-radius: 8px; background: #f5f8f5; font-size: 11px; text-align: center; }
 .yearly-balances-help { margin: 7px 0 12px; font-size: 10px; }
 .yearly-balance-rows { display: grid; gap: 8px; }
@@ -277,9 +280,11 @@ tbody tr:last-child td { border-bottom: 0; }
 .yearly-chart-heading h2 { font-size: 16px; }
 .yearly-chart-heading .button { min-height: 30px; padding: 0 9px; font-size: 10px; }
 .yearly-chart-total { min-height: 22px; margin: 6px 0 0; color: var(--ink); font-size: 17px; font-weight: 750; font-variant-numeric: tabular-nums; text-align: center; }
+.yearly-chart-sort-label { display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--muted); font-size: 10px; }
+.yearly-chart-sort-label select { min-height: 29px; padding: 0 7px; border: 1px solid #dce2dc; border-radius: 6px; color: var(--ink); background: #fff; font: inherit; }
 .yearly-pie-chart { display: block; width: min(100%, 230px); height: auto; margin: 3px auto 10px; overflow: visible; }
 .yearly-pie-chart [role="button"] { cursor: pointer; transition: opacity 120ms ease; }
-.yearly-pie-chart [role="button"]:hover, .yearly-pie-chart [role="button"]:focus { opacity: 0.78; outline: 3px solid #192c27; outline-offset: -3px; }
+.yearly-pie-chart [role="button"]:hover, .yearly-pie-chart [role="button"]:focus { opacity: 0.78; }
 .yearly-chart-tooltip { position: fixed; z-index: 20; max-width: min(240px, calc(100vw - 16px)); padding: 6px 9px; border-radius: 5px; background: #192c27; color: #fff; font-size: 11px; line-height: 1.3; pointer-events: none; }
 .yearly-chart-empty { margin: 26px 0; padding: 18px 10px; border-radius: 8px; background: #f5f8f5; font-size: 11px; text-align: center; }
 .yearly-chart-legend { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }

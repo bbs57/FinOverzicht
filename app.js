@@ -13,6 +13,7 @@ const state = {
   directoryHandle: null,
   yearlyYear: null,
   yearlyDrillCategory: "",
+  yearlyChartSort: "name",
   yearlyExpandedCategories: new Set(),
   editingCategory: null,
   editingSubcategory: null,
@@ -418,6 +419,8 @@ function renderYearlyPie(summary, drillCategory) {
       .map((category) => ({ name: category.name, amount: category.spending.total }));
     total = entries.reduce((sum, entry) => sum + entry.amount, 0);
   }
+  entries = FinanceCore.sortChartEntries(entries, state.yearlyChartSort);
+  $("#yearly-chart-sort").value = state.yearlyChartSort;
   $("#yearly-chart-title").textContent = chartTitle;
   $("#yearly-chart-total").textContent = total > 0 ? formatAmount(total) : "";
 
@@ -559,10 +562,12 @@ function renderYearlyMonthlyBar(summary, drillCategory) {
   title.id = "yearly-monthly-bar-svg-title";
   const desc = document.createElementNS("http://www.w3.org/2000/svg", "desc");
   desc.id = "yearly-monthly-bar-svg-desc";
-  desc.textContent = "Grouped bar chart showing income and spending for each month of the year.";
+  desc.textContent = "Grouped bars show monthly income and spending. Dashed lines show each measure's average across all 12 months, including months with no activity.";
   svg.append(title, desc);
 
   const maxValue = Math.max(...incomeMonthly, ...spendingMonthly, 1);
+  const incomeAverage = FinanceCore.averageMonthlyAmount(incomeMonthly);
+  const spendingAverage = FinanceCore.averageMonthlyAmount(spendingMonthly);
   const groupW = chartW / 12;
   const barW = Math.min(14, groupW / 3);
   const barGap = 2;
@@ -652,6 +657,28 @@ function renderYearlyMonthlyBar(summary, drillCategory) {
     label.setAttribute("fill", labelColor);
     label.textContent = months[m];
     svg.append(label);
+  }
+
+  const baseY = padTop + chartH;
+  for (const [label, average, color] of [
+    ["Income average", incomeAverage, "#1b7658"],
+    ["Spending average", spendingAverage, "#a64d45"],
+  ]) {
+    const y = baseY - (average / maxValue) * chartH;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", String(padLeft));
+    line.setAttribute("y1", String(y));
+    line.setAttribute("x2", String(W - padRight));
+    line.setAttribute("y2", String(y));
+    line.setAttribute("stroke", color);
+    line.setAttribute("stroke-width", "1.5");
+    line.setAttribute("stroke-dasharray", "5 3");
+    line.setAttribute("pointer-events", "none");
+    line.setAttribute("aria-label", `${label}: ${formatAmount(average)} per month`);
+    const lineTitle = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    lineTitle.textContent = `${label}: ${formatAmount(average)} per month`;
+    line.append(lineTitle);
+    svg.append(line);
   }
 }
 
@@ -1709,6 +1736,11 @@ $("#yearly-chart-back").addEventListener("click", () => {
   state.yearlyDrillCategory = "";
   renderYearlyOverview();
   $("#yearly-view-status").textContent = `Showing full-year spending by category for ${state.yearlyYear}.`;
+});
+$("#yearly-chart-sort").addEventListener("change", () => {
+  state.yearlyChartSort = $("#yearly-chart-sort").value;
+  renderYearlyOverview();
+  $("#yearly-view-status").textContent = `Spending categories sorted by ${state.yearlyChartSort === "amount" ? "total amount" : "name"}.`;
 });
 $("#rule-match-type").addEventListener("change", updateRuleMatchHelp);
 $("#rule-target-category").addEventListener("change", () => {

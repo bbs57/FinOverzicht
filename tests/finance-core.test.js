@@ -537,6 +537,23 @@ test("yearly pie tooltip percentages use the selected chart total", () => {
   assert.equal(FinanceCore.percentageOfTotal(25, 0), 0);
 });
 
+test("monthly chart averages use all 12 displayed months", () => {
+  assert.equal(FinanceCore.averageMonthlyAmount([12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), 1);
+  assert.equal(FinanceCore.averageMonthlyAmount([10, 20, 30]), 20);
+  assert.equal(FinanceCore.averageMonthlyAmount([]), 0);
+});
+
+test("pie chart entries sort alphabetically or by amount with alphabetical ties", () => {
+  const entries = [
+    { name: "Travel", amount: 25 },
+    { name: "Food", amount: 50 },
+    { name: "Bills", amount: 25 },
+  ];
+  assert.deepEqual(FinanceCore.sortChartEntries(entries).map((entry) => entry.name), ["Bills", "Food", "Travel"]);
+  assert.deepEqual(FinanceCore.sortChartEntries(entries, "amount").map((entry) => entry.name), ["Food", "Bills", "Travel"]);
+  assert.deepEqual(entries.map((entry) => entry.name), ["Travel", "Food", "Bills"]);
+});
+
 test("yearly matrix excludes transfer-only activity without changing totals or transfer counts", () => {
   const summary = FinanceCore.summarizeYear([
     { date: "2025-01-02", amount: 40, category: "Income" },

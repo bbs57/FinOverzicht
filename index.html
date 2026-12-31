@@ -304,6 +304,8 @@
                 <div id="yearly-monthly-bar-legend" class="yearly-monthly-bar-legend">
                   <span class="yearly-bar-legend-item"><span class="yearly-bar-swatch yearly-bar-swatch-income"></span>Income</span>
                   <span class="yearly-bar-legend-item"><span class="yearly-bar-swatch yearly-bar-swatch-spending"></span>Spending</span>
+                  <span class="yearly-bar-legend-item"><span class="yearly-bar-average-swatch yearly-bar-average-swatch-income"></span>Income average</span>
+                  <span class="yearly-bar-legend-item"><span class="yearly-bar-average-swatch yearly-bar-average-swatch-spending"></span>Spending average</span>
                 </div>
                 <p id="yearly-monthly-bar-empty" class="muted yearly-monthly-bar-empty" hidden>No income or spending for this selection.</p>
               </section>
@@ -317,6 +319,12 @@
                 <button id="yearly-chart-back" class="button button-secondary" type="button" hidden>All categories</button>
               </div>
               <p id="yearly-chart-total" class="yearly-chart-total"></p>
+              <label class="yearly-chart-sort-label" for="yearly-chart-sort">Sort categories
+                <select id="yearly-chart-sort">
+                  <option value="name">Alphabetically</option>
+                  <option value="amount">Total amount (highest first)</option>
+                </select>
+              </label>
               <svg id="yearly-pie-chart" class="yearly-pie-chart" viewBox="0 0 200 200" role="group" aria-labelledby="yearly-chart-svg-title yearly-chart-svg-description"></svg>
               <div id="yearly-chart-tooltip" class="yearly-chart-tooltip" role="tooltip" hidden></div>
               <p id="yearly-chart-empty" class="muted yearly-chart-empty" hidden></p>
